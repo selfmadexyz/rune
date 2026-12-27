@@ -13,9 +13,9 @@ const docker = Bun.YAML.parse(await Bun.file('.github/workflows/docker.yml').tex
       steps: Step[];
       if?: string;
       permissions?: Record<string, string>;
-      strategy: { matrix: { include: { name: string }[] } };
+      strategy: { matrix: { include: { name: string; file: string; target: string }[] } };
     };
-    publish: { needs: string; if: string };
+    publish: { needs: string; if: string; strategy: { matrix: { name: string[] } } };
   };
 };
 const { build, publish } = docker.jobs;
@@ -29,9 +29,13 @@ test('only configured main pushes can release images, so PRs and local builds st
   expect(build.permissions ?? docker.permissions).toEqual({ contents: 'read' });
 });
 
-test('both images reach smoke tests without a domain, so a fresh install can validate Docker', () => {
+test('all three images reach smoke tests without a domain, so a fresh install can validate Docker', () => {
   expect(build.if).toBeUndefined();
-  expect(build.strategy.matrix.include.map((image) => image.name)).toEqual(['web', 'migrate']);
+  expect(build.strategy.matrix.include).toEqual([
+    { name: 'web', file: 'packages/web/Dockerfile', target: 'runtime' },
+    { name: 'backend', file: 'packages/backend/Dockerfile', target: 'runtime' },
+    { name: 'migrate', file: 'packages/backend/Dockerfile', target: 'migrate' },
+  ]);
   const buildImage = build.steps.find((step) => step.uses?.startsWith('docker/build-push-action@'));
   expect(buildImage?.with?.['build-args']).toBe(
     `\${{ matrix.name == 'web' && vars.PUBLIC_APP_URL && format('VITE_SITE_URL={0}', vars.PUBLIC_APP_URL) || '' }}`,
@@ -47,8 +51,10 @@ test('both images reach smoke tests without a domain, so a fresh install can val
 });
 
 test('release archives and publication share the gate, so a failed smoke blocks both pushes', () => {
-  expect(build.steps.find((step) => step.run?.startsWith('docker save '))?.if).toBe('inputs.publish');
-  expect(build.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))?.if).toBe('inputs.publish');
+  const archive = "inputs.publish && matrix.name != 'backend'";
+  expect(publish.strategy.matrix.name).toEqual(['web', 'migrate']);
+  expect(build.steps.find((step) => step.run?.startsWith('docker save '))?.if).toBe(archive);
+  expect(build.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))?.if).toBe(archive);
   expect(publish.needs).toBe('build');
   expect(publish.if).toBe('inputs.publish');
 });
