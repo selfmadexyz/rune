@@ -49,9 +49,9 @@ openssl rand -base64 32
 Replace `BETTER_AUTH_SECRET` in `packages/backend/.env` with the generated value. Keep the Google placeholders for local email sign-up.
 
 ```bash
-PORT=3000 bun --env-file=packages/backend/.env run dev
+bun run dev
 ```
 
-Rune starts PostgreSQL, applies migrations and serves the app. [Sign up](http://localhost:3000/sign-up), open the verification link in your terminal and create your first [post](http://localhost:3000/posts).
+Rune starts PostgreSQL, applies migrations and starts [two watchers behind one local origin](docs/architecture.md#configuration). [Sign up](http://localhost:3000/sign-up), open the verification link in your terminal and create your first [post](http://localhost:3000/posts).
 
 [Local API docs](http://localhost:3000/api/swagger) · [Commands](docs/architecture.md#commands) · [Configuration](docs/architecture.md#configuration) · [Rendering](docs/rendering.md) · [MIT license](LICENSE)

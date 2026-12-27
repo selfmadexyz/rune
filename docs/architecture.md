@@ -67,13 +67,21 @@ Run `bun run typecheck` and check the [model tests](../packages/backend/test/pos
 
 The production build pre-renders `/` and `/get-started`. The browser renders `/posts` after the session check. The [server session helper](../packages/web/src/lib/auth-server.ts) and auth middleware forward renewed cookies. Each request gets its own router and query cache. API responses and server-rendered HTML use `Cache-Control: no-store`.
 
-See [rendering and SEO](rendering.md) for page-level choices and [HTTP and caching](deployment.md#http-and-caching) for asset policies. The [standalone backend](../packages/backend/src/index.ts) on port 3001 is optional for local debugging.
+See [rendering and SEO](rendering.md) for page-level choices and [HTTP and caching](deployment.md#http-and-caching) for asset policies. Use the [standalone backend](../packages/backend/src/index.ts) for API-only debugging.
 
 ## Configuration
 
 The [backend environment](../packages/backend/src/env.ts) validates runtime settings when the API loads. Start with [the backend example](../packages/backend/.env.example) and [the web example](../packages/web/.env.example).
 
-The [quick start](../README.md#quick-start) loads the backend file from the repository root before Bun switches to `packages/web`. Setting `PORT=3000` keeps the app on the same origin as the auth callbacks. The backend example uses port 3001 for the standalone API.
+The [quick start](../README.md#quick-start) starts PostgreSQL, runs migrations once and waits for both `/` and `/api/health`. Ctrl+C or a watcher exit stops both watcher groups and the proxy. The database and volume stay intact. Restart with `bun run dev`.
+
+The [loopback proxy](../scripts/dev-origin.ts) routes `/api` and `/api/*` to Elysia, including missing routes, and everything else to Vite. Split tests can reuse `startOrigin({ port, api, web })` with their own listeners and call `stop(true)` on its result. Only trust requests entering through the proxy. It replaces forwarded host, scheme and IP headers with the local origin and socket peer for Better Auth. Both upstream ports are private to the local machine. This setup assumes trusted local processes.
+
+Set three distinct ports from 1024 through 65535. For example, run `DEV_PORT=4000 PORT=4001 DEV_WEB_PORT=4002 bun run dev`.
+
+- `DEV_PORT` defaults to 3000. Use `http://localhost:3000` in the browser. The launcher sets `APP_URL`, `BETTER_AUTH_URL` and `VITE_SITE_URL` to this public origin. Change the registered Google callback port below if you override it.
+- `PORT` defaults to 3001. Server calls use `API_INTERNAL_URL=http://127.0.0.1:3001`, derived from this port.
+- `DEV_WEB_PORT` defaults to 3002. The web watcher still inherits backend settings while the embedded adapter exists. Remove that exception with the adapter in #80.
 
 | Setting | Purpose |
 | --- | --- |
@@ -115,7 +123,7 @@ Run these scripts from the repository root. See [package.json](../package.json) 
 | Command | Purpose |
 | --- | --- |
 | `bun run hooks` | Install the pre-push hook once per clone. |
-| `PORT=3000 bun --env-file=packages/backend/.env run dev` | Start Compose PostgreSQL, wait for readiness, apply migrations and run the app. |
+| `bun run dev` | Start Compose PostgreSQL, wait for readiness, apply migrations and run the app. |
 | `PORT=3000 bun --env-file=packages/backend/.env run dev:web` | Run the integrated app against an existing database. |
 | `bun run dev:backend` | Run Elysia separately on port 3001. |
 | `bun run db:up` / `bun run db:stop` | Start or stop PostgreSQL while keeping the data volume. |
