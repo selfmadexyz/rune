@@ -58,3 +58,11 @@ test('release archives and publication share the gate, so a failed smoke blocks 
   expect(publish.needs).toBe('build');
   expect(publish.if).toBe('inputs.publish');
 });
+
+test('a selected migration image cannot fall back to a build from the checkout', async () => {
+  const compose = Bun.YAML.parse(await Bun.file('compose.yaml').text()) as {
+    services: { migrate: { image: string; build?: unknown } };
+  };
+  expect(compose.services.migrate.image).toContain('MIGRATION_IMAGE');
+  expect(compose.services.migrate.build).toBeUndefined();
+});

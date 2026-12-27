@@ -36,10 +36,6 @@ services:
 
   migrate:
     profiles: [tools]
-    build:
-      context: .
-      dockerfile: packages/backend/Dockerfile
-      target: migrate
     image: ${MIGRATION_IMAGE:-elysium-migrate:local}
     environment:
       DATABASE_URL: postgresql://postgres:localpassword@postgres:5432/myapp
