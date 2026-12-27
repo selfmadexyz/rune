@@ -23,11 +23,14 @@ function fixture() {
       );
     },
   });
+  let attempts = 0;
   const web = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     fetch(request, server) {
-      if (server.upgrade(request, { headers: { 'sec-websocket-protocol': 'vite-hmr' } })) return;
+      if (request.headers.has('upgrade')) attempts++;
+      const protocol = request.headers.get('sec-websocket-protocol');
+      if (protocol && server.upgrade(request, { headers: { 'sec-websocket-protocol': protocol } })) return;
       return new Response('web');
     },
     websocket: {
@@ -40,6 +43,7 @@ function fixture() {
   return {
     url: `http://localhost:${origin.port}`,
     web,
+    attempts: () => attempts,
     stop() {
       origin.stop(true);
       web.stop(true);
@@ -126,3 +130,50 @@ test('relays Vite HMR messages both ways', async () => {
     stop();
   }
 });
+
+test('rejects invalid HMR handshakes before contacting Vite', async () => {
+  const { url, attempts, stop } = fixture();
+  try {
+    for (const [origin, protocol] of [
+      ['', 'vite-hmr'],
+      ['https://foreign.invalid', 'vite-ping'],
+      [url, 'unexpected'],
+    ] as const) {
+      const headers = new Headers({
+        connection: 'Upgrade',
+        upgrade: 'websocket',
+        'sec-websocket-version': '13',
+        'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+        'sec-websocket-protocol': protocol,
+      });
+      if (origin) headers.set('origin', origin);
+      const response = await fetch(url, { headers });
+      expect(response.status).toBe(403);
+      await response.body?.cancel();
+    }
+    expect(attempts()).toBe(0);
+  } finally {
+    stop();
+  }
+});
+
+for (const online of [true, false]) {
+  test(`vite-ping reports readiness only when the watcher accepts the handshake (online=${online})`, async () => {
+    const { url, web, stop } = fixture();
+    if (!online) web.stop(true);
+    const socket = new BunSocket(url.replace('http:', 'ws:'), {
+      protocols: 'vite-ping',
+      headers: { origin: url },
+    });
+    try {
+      const opened = await new Promise<boolean>((resolve) => {
+        socket.onopen = () => resolve(true);
+        socket.onerror = socket.onclose = () => resolve(false);
+      });
+      expect(opened).toBe(online);
+    } finally {
+      socket.close();
+      stop();
+    }
+  });
+}

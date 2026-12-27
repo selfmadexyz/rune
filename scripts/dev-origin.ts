@@ -1,5 +1,5 @@
 type Listeners = { port: number; api: number; web: number };
-type Relay = { upstream: WebSocket; queued: (string | Uint8Array<ArrayBuffer>)[] };
+type Relay = { upstream: WebSocket; queued: (string | ArrayBuffer)[] };
 
 function forwardingHeaders(request: Request, ip: string, host: string) {
   const headers = new Headers(request.headers);
@@ -31,7 +31,7 @@ export const BunSocket = WebSocket as typeof WebSocket & {
   new (url: string, options: Bun.WebSocketOptions): WebSocket;
 };
 
-function upgrade(request: Request, server: Bun.Server<Relay>, host: string, address: string) {
+async function upgrade(request: Request, server: Bun.Server<Relay>, host: string, address: string) {
   const protocol = request.headers.get('sec-websocket-protocol');
   if (request.headers.get('origin') !== `http://${host}` || (protocol !== 'vite-hmr' && protocol !== 'vite-ping'))
     return new Response('Invalid HMR handshake', { status: 403 });
@@ -39,8 +39,24 @@ function upgrade(request: Request, server: Bun.Server<Relay>, host: string, addr
     protocols: protocol,
     headers: { origin: `http://${host}`, host },
   });
-  if (server.upgrade(request, { data: { upstream, queued: [] }, headers: { 'sec-websocket-protocol': protocol } }))
-    return;
+  const queued: Relay['queued'] = [];
+  upstream.binaryType = 'arraybuffer';
+  upstream.onmessage = (event) => queued.push(event.data);
+  const connected = await new Promise<boolean>((resolve) => {
+    const timeout = setTimeout(() => resolve(false), 5000);
+    function finish(ok: boolean) {
+      clearTimeout(timeout);
+      resolve(ok);
+    }
+    upstream.onopen = () => finish(true);
+    upstream.onerror = () => finish(false);
+    upstream.onclose = () => finish(false);
+  });
+  if (!connected || upstream.readyState !== WebSocket.OPEN || request.signal.aborted) {
+    upstream.close();
+    return new Response('HMR upstream unavailable', { status: 502 });
+  }
+  if (server.upgrade(request, { data: { upstream, queued }, headers: { 'sec-websocket-protocol': protocol } })) return;
   upstream.close();
   return new Response('Upgrade failed', { status: 400 });
 }
@@ -77,19 +93,14 @@ export function startOrigin({ port, api, web }: Listeners) {
       data: {} as Relay,
       open(socket) {
         const { upstream, queued } = socket.data;
-        upstream.binaryType = 'arraybuffer';
-        upstream.onopen = () => {
-          for (const data of queued.splice(0)) upstream.send(data);
-        };
+        if (upstream.readyState !== WebSocket.OPEN) return socket.close();
+        for (const data of queued.splice(0)) socket.send(data);
         upstream.onmessage = (event) => socket.send(event.data);
         upstream.onclose = () => socket.close();
         upstream.onerror = () => socket.close();
       },
       message(socket, data) {
-        const { upstream, queued } = socket.data;
-        if (upstream.readyState === WebSocket.CONNECTING)
-          queued.push(typeof data === 'string' ? data : new Uint8Array(data));
-        else upstream.send(data);
+        if (socket.data.upstream.readyState === WebSocket.OPEN) socket.data.upstream.send(data);
       },
       close(socket) {
         socket.data.upstream.close();
