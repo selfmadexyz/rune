@@ -22,8 +22,11 @@ jobs:
           - name: web
             file: packages/web/Dockerfile
             target: runtime
+          - name: backend
+            file: packages/backend/Dockerfile
+            target: runtime
           - name: migrate
-            file: packages/web/Dockerfile
+            file: packages/backend/Dockerfile
             target: migrate
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,12 +58,12 @@ jobs:
           IMAGE_KIND: ${{ matrix.name }}
         run: bash scripts/smoke-image.sh
       - name: Save the tested image
-        if: inputs.publish
+        if: inputs.publish && matrix.name != 'backend'
         env:
           IMAGE: elysium-${{ matrix.name }}:smoke
         run: docker save "$IMAGE" --output "$RUNNER_TEMP/image.tar"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: inputs.publish
+        if: inputs.publish && matrix.name != 'backend'
         with:
           name: smoke-image-${{ matrix.name }}
           path: ${{ runner.temp }}/image.tar

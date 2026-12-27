@@ -4,16 +4,17 @@ Run one TanStack Start/Nitro web service with its embedded Elysia `/api/*` handl
 
 ## Images and configuration
 
-`packages/web/Dockerfile` provides two targets:
+Build the web image from `packages/web/Dockerfile` and the API and migration targets from `packages/backend/Dockerfile`.
 
 | Image | Purpose |
 | --- | --- |
 | `elysium-web` | Bun web/API server, non-root user, port 3000 |
+| `elysium-backend` | Standalone Elysia API, non-root user, port 3001, smoke only until cutover |
 | `elysium-migrate` | One-shot Drizzle migration runner |
 
-After all five validation jobs pass, CI builds and smoke-tests both images on pull requests, manual runs and pushes to `main`. Only the web build receives the repository variable `PUBLIC_APP_URL` as `VITE_SITE_URL`. Without it, the web build uses the Dockerfile default of `http://localhost:3000` for testing.
+After all five validation jobs pass, CI builds and smoke-tests all three images on pull requests, manual runs and pushes to `main`. Only the web build receives the repository variable `PUBLIC_APP_URL` as `VITE_SITE_URL`. Without it, the web build uses the Dockerfile default of `http://localhost:3000` for testing.
 
-To enable GHCR publication, set `PUBLIC_APP_URL` to the canonical production origin, for example `https://app.example.com`. On pushes to `main` without this variable, CI skips release archives and publication and explains why in the web job summary. With the variable set, each successful smoke test saves its image on pushes to `main`. Publication waits for both tests to pass and uses those exact archives. Publishing images does not deploy the application.
+To enable GHCR publication, set `PUBLIC_APP_URL` to the canonical production origin, for example `https://app.example.com`. On pushes to `main` without this variable, CI skips release archives and publication and explains why in the web job summary. With the variable set, the web and migration smoke tests save their images on pushes to `main`. Publication waits for all three tests to pass and uses those exact archives. Publishing images does not deploy the application.
 
 Canonical and social URLs are compiled into the web artifact:
 
@@ -66,6 +67,12 @@ Fresh or empty databases migrate directly. Never rewrite an applied migration or
 
 Treat this ownership rollout as forward-only unless a rollback is reviewed with the data owner. Old code cannot insert posts after `author_id` becomes required; restoring its shared-post authorization exposes data across users. Prefer a compatible forward fix. Otherwise coordinate compatible code with a reviewed inverse migration or restore a verified backup; reverting code alone is insufficient.
 
+## Testing the standalone API
+
+Run `bun run image:api` then `IMAGE_KIND=backend IMAGE=elysium-backend:local bash scripts/smoke-image.sh`. This creates a disposable network and database. It exercises the API pre-deploy command twice, checks the migration journal and tests health, anonymous access and unknown routes on a non-default port. Use `IMAGE_KIND=migrate IMAGE=elysium-migrate:local` for the one-shot target.
+
+The API image accepts backend configuration at runtime, including `DATABASE_URL`, auth and mail settings. It listens on `PORT` (default 3001) and never migrates on startup. It needs no web build, Nitro assets or `VITE_SITE_URL`. Keep the embedded service serving production traffic until the split routing and session checks land. For web builds with #76, set the server-only `API_INTERNAL_URL=http://127.0.0.1:3000` for a combined local service or use a trusted backend address such as `http://backend:3001` for separate services.
+
 ## Running the migration image
 
 For local Compose PostgreSQL:
@@ -83,7 +90,7 @@ For a managed production database, run the same release image with a reviewed en
 docker run --rm --env-file /secure/path/production.env elysium-migrate:<release>
 ```
 
-The web runtime image also carries the migrations: `bun /app/migrate/migrate.mjs` applies them with Drizzle's migrator, which shares the `drizzle.__drizzle_migrations` journal with `bun run db:migrate`. Use it as the release or pre-deploy command on platforms that run one in the new image before switching traffic, so no separate migration image is needed. It needs only `DATABASE_URL` and exits non-zero on failure, which should stop the rollout.
+Both the standalone API and legacy web runtime images also carry the migrations: `bun /app/migrate/migrate.mjs` applies them with Drizzle's migrator, which shares the `drizzle.__drizzle_migrations` journal with `bun run db:migrate`. Use it as the release or pre-deploy command on platforms that run one in the new image before switching traffic, so no separate migration image is needed. It needs only `DATABASE_URL` and exits non-zero on failure, which should stop the rollout.
 
 ## Rate limits and migration 0003
 
