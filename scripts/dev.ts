@@ -4,7 +4,7 @@ const port = Number(process.env.DEV_PORT ?? 3000);
 const api = Number(process.env.PORT ?? 3001);
 const web = Number(process.env.DEV_WEB_PORT ?? 3002);
 const ports = [port, api, web];
-if (new Set(ports).size !== 3 || ports.some((p) => !Number.isInteger(p) || p < 1024 || p > 65535)) {
+if (new Set(ports).size !== 3 || ports.some((value) => !Number.isInteger(value) || value < 1024 || value > 65535)) {
   throw new Error('Use three distinct ports from 1024 to 65535 (DEV_PORT, PORT, DEV_WEB_PORT)');
 }
 

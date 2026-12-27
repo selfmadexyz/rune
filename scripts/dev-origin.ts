@@ -1,7 +1,9 @@
 type Listeners = { port: number; api: number; web: number };
 type Relay = { upstream: WebSocket; queued: (string | ArrayBuffer)[] };
 
-function forwardingHeaders(request: Request, ip: string, host: string) {
+type ForwardingHeadersArgs = { request: Request; ip: string; host: string };
+
+function forwardingHeaders({ request, ip, host }: ForwardingHeadersArgs) {
   const headers = new Headers(request.headers);
   for (const name of [...headers.keys()]) {
     if (
@@ -31,7 +33,9 @@ export const BunSocket = WebSocket as typeof WebSocket & {
   new (url: string, options: Bun.WebSocketOptions): WebSocket;
 };
 
-async function upgrade(request: Request, server: Bun.Server<Relay>, host: string, address: string) {
+type UpgradeArgs = { request: Request; server: Bun.Server<Relay>; host: string; address: string };
+
+async function upgrade({ request, server, host, address }: UpgradeArgs) {
   const protocol = request.headers.get('sec-websocket-protocol');
   if (request.headers.get('origin') !== `http://${host}` || (protocol !== 'vite-hmr' && protocol !== 'vite-ping'))
     return new Response('Invalid HMR handshake', { status: 403 });
@@ -72,9 +76,9 @@ export function startOrigin({ port, api, web }: Listeners) {
       const url = new URL(request.url);
       const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
       const address = `127.0.0.1:${isApi ? api : web}${url.pathname}${url.search}`;
-      const headers = forwardingHeaders(request, server.requestIP(request)?.address ?? '127.0.0.1', host);
+      const headers = forwardingHeaders({ request, ip: server.requestIP(request)?.address ?? '127.0.0.1', host });
       if (request.headers.get('upgrade')?.toLowerCase() === 'websocket' && !isApi) {
-        return upgrade(request, server, host, address);
+        return upgrade({ request, server, host, address });
       }
       try {
         return await fetch(`http://${address}`, {
