@@ -51,12 +51,19 @@ migrate() {
 
 if [[ "$IMAGE_KIND" != web ]]; then
     sql "CREATE ROLE smoke_reader LOGIN PASSWORD 'smoke'"
-    if migrate "postgresql://smoke_reader:smoke@${database}:5432/elysium_test"; then
+    if denial=$(migrate "postgresql://smoke_reader:smoke@${database}:5432/elysium_test" 2>&1); then
         echo "Migration unexpectedly succeeded without schema privileges" >&2
         exit 1
     else
         code=$?
-        [[ "$code" -lt 125 ]] || exit "$code"
+        if [[ "$code" -ge 125 ]]; then
+            echo "Migration container failed to run (exit $code)" >&2
+            exit "$code"
+        fi
+        if ! grep -Eq '^[[:space:]]*code:[[:space:]]*"42501",?[[:space:]]*$' <<<"$denial"; then
+            echo "Expected PostgreSQL insufficient privilege (42501) during migration" >&2
+            exit 1
+        fi
     fi
 fi
 migrate "$url"
