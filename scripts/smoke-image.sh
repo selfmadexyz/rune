@@ -85,8 +85,23 @@ if [[ "$IMAGE_KIND" == migrate ]]; then
         docker exec "$database" psql -v ON_ERROR_STOP=1 -U postgres -d elysium_upgrade -Atc \
             "SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id"
     }
+    baseline_b286023=$(cat <<'JOURNAL'
+1|0a88a373f92c32039cd7b443ec810d8ae9ac54367e6c70abebf64ed474e4b9a0|1766236321444
+2|e7ad9ec67c394969032b575438b00a6e4c25aeae7879a8b93036c55a466b8ed8|1766245687990
+3|df3234980b0396a5e5f0a68662f5e87a030eed5cbc642d283429911af26fef55|1789570694292
+4|9c9fbbd2e132eb435feff5c06b4ddd54da6c1f5a0d9fb618c37f7406f7f0a58d|1793908361780
+JOURNAL
+    )
     before=$(journal)
-    [[ -n "$before" ]]
+    fresh=$(sql "SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id")
+    if [[ "$before" != "$baseline_b286023" && "$before" != "$baseline_b286023"$'\n'* ]]; then
+        echo "Legacy journal differs from the applied migrations at b286023" >&2
+        exit 1
+    fi
+    if [[ "$fresh" != "$before" ]]; then
+        echo "Fresh and legacy migration journals differ" >&2
+        exit 1
+    fi
     migrate "$upgrade_url"
     after=$(journal)
     if [[ "$before" != "$after" ]]; then
