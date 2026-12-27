@@ -30,6 +30,7 @@ export default defineConfig({
       BETTER_AUTH_SECRET: 'elysium-e2e-only-secret-do-not-use-in-production',
       BETTER_AUTH_URL: baseURL,
       APP_URL: baseURL,
+      API_INTERNAL_URL: baseURL,
       GOOGLE_CLIENT_ID: 'e2e-placeholder',
       GOOGLE_CLIENT_SECRET: 'e2e-placeholder',
       EMAIL_TRANSPORT: 'console',
