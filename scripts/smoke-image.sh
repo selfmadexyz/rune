@@ -70,12 +70,29 @@ migrate "$url"
 sql "SELECT to_regclass('public.posts') IS NOT NULL AND to_regclass('public.rate_limit') IS NOT NULL" | grep -qx t
 
 if [[ "$IMAGE_KIND" != web ]]; then
+    sql "SELECT is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='posts' AND column_name='author_id'" | grep -qx NO
     count=$(sql "SELECT count(*) FROM drizzle.__drizzle_migrations")
     [[ "$count" -gt 0 ]]
     migrate "$url"
     [[ "$(sql "SELECT count(*) FROM drizzle.__drizzle_migrations")" == "$count" ]]
 fi
 if [[ "$IMAGE_KIND" == migrate ]]; then
+    legacy=$(docker build --quiet --file packages/web/Dockerfile --target migrate .)
+    sql "CREATE DATABASE elysium_upgrade"
+    upgrade_url="postgresql://postgres:postgres@${database}:5432/elysium_upgrade"
+    docker run --rm --network "$network" --env DATABASE_URL="$upgrade_url" "$legacy"
+    journal() {
+        docker exec "$database" psql -v ON_ERROR_STOP=1 -U postgres -d elysium_upgrade -Atc \
+            "SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id"
+    }
+    before=$(journal)
+    [[ -n "$before" ]]
+    migrate "$upgrade_url"
+    after=$(journal)
+    if [[ "$before" != "$after" ]]; then
+        echo "Migration runner changed the legacy journal" >&2
+        exit 1
+    fi
     exit 0
 fi
 
@@ -97,8 +114,8 @@ for attempt in {1..30}; do
         if [[ "$IMAGE_KIND" == backend ]]; then
             uid=$(docker exec "$name" id -u)
             [[ "$uid" -gt 0 ]]
-            for probe in posts:401 no-such-route:404; do
-                status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "http://${address}/api/${probe%:*}")
+            for probe in /:404 /api/posts:401 /api/no-such-route:404; do
+                status=$(curl --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "http://${address}${probe%:*}")
                 if [[ "$status" != "${probe#*:}" ]]; then
                     echo "Expected $probe, got $status" >&2
                     exit 1
