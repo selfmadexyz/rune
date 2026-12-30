@@ -3,6 +3,7 @@ import { type Attributes, type Logger as OtelLogger, SeverityNumber } from '@ope
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor, LoggerProvider, type LogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { DrizzleQueryError } from 'drizzle-orm';
 
 export type LogLevel = Env['LOG_LEVEL'];
 
@@ -13,9 +14,25 @@ const levels: Record<LogLevel, { rank: number; severity: SeverityNumber }> = {
   error: { rank: 3, severity: SeverityNumber.ERROR },
 };
 
+function queryError(error: unknown) {
+  if (error instanceof DrizzleQueryError) return error;
+  if (error instanceof Error && error.cause instanceof DrizzleQueryError) return error.cause;
+  return undefined;
+}
+
 const describeCause = (cause: unknown) => (cause instanceof Error ? (cause.stack ?? cause.message) : String(cause));
 
 export function errorAttributes(error: unknown): Attributes {
+  const query = queryError(error);
+  if (query) {
+    const { cause } = query;
+    const code = cause instanceof Error && 'code' in cause ? cause.code : undefined;
+    return {
+      'exception.type': 'DrizzleQueryError',
+      'exception.message': `Failed query: ${query.query}`,
+      ...(typeof code === 'string' && /^[A-Z0-9]{5}$/.test(code) && { 'db.response.status_code': code }),
+    };
+  }
   if (error instanceof Error) {
     return {
       'exception.type': error.name,
@@ -75,8 +92,12 @@ export function createLogger({ level, format, serviceName, environment, processo
     debug: (message: string, attributes: Attributes = {}) => write('debug', message, attributes),
     info: (message: string, attributes: Attributes = {}) => write('info', message, attributes),
     warn: (message: string, attributes: Attributes = {}) => write('warn', message, attributes),
-    error: (message: string, error?: unknown, attributes: Attributes = {}) =>
-      write('error', message, { ...(error !== undefined && errorAttributes(error)), ...attributes }),
+    error: (message: string, error?: unknown, attributes: Attributes = {}) => {
+      write('error', queryError(error) ? 'Database query failed' : message, {
+        ...(error !== undefined && errorAttributes(error)),
+        ...attributes,
+      });
+    },
     flush: async () => {
       await provider?.forceFlush();
     },
