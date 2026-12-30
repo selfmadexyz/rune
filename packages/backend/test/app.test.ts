@@ -87,6 +87,23 @@ describe('backend app', () => {
       status: 400,
       body: { error: 'Parse Error', message: 'Invalid request format' },
     });
+    expect(responses.badResponse).toEqual({
+      status: 500,
+      body: {
+        error: 'Internal Server Error',
+        message: isProduction ? 'Something went wrong' : 'Response validation failed',
+      },
+    });
+    expect(stderr.match(/Response validation failed/g)).toHaveLength(1);
+    expect(stderr).not.toContain('response-secret-sentinel');
+    if (isProduction) {
+      const entry = stderr.split('\n').find((line) => line.includes('Response validation failed'));
+      expect(JSON.parse(entry ?? '{}')).toMatchObject({
+        level: 'error',
+        'http.request.method': 'GET',
+        'http.route': '/test/response',
+      });
+    }
     expect(responses.validation.status).toBe(400);
     expect(responses.validation.body.error).toBe('Validation Error');
     expect(responses.validation.body.message).toBe('Title must be text');

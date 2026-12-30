@@ -4,6 +4,9 @@ import { z } from 'zod';
 
 const cause = new Error('private database cause');
 const app = createApp()
+  .get('/test/response', () => ({ title: 'response-secret-sentinel' }), {
+    response: z.object({ title: z.string().max(3) }),
+  })
   .get('/test/unexpected', async () => {
     throw new Error('private unexpected detail', { cause });
   })
@@ -19,6 +22,7 @@ const app = createApp()
   .post('/test/body', ({ body }) => body, { body: z.object({ title: z.string('Title must be text') }) });
 
 const requests = {
+  badResponse: new Request('http://localhost/test/response'),
   unexpected: new Request('http://localhost/test/unexpected'),
   thrownStatus: new Request('http://localhost/test/thrown-status'),
   thrownServerStatus: new Request('http://localhost/test/thrown-server-status'),
