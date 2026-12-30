@@ -87,6 +87,33 @@ describe('createLogger', () => {
     expect(records[1]?.attributes['db.response.status_code']).toBeUndefined();
   });
 
+  it('redacts the full record when two wrappers copy the query message', () => {
+    const { exporter, logger } = setup();
+    const cause = Object.assign(new Error('private-detail'), { code: '23505' });
+    const query = new DrizzleQueryError('select $1', ['private-value'], cause);
+    const inner = new Error(query.message, { cause: query });
+    const outer = new Error(inner.message, { cause: inner });
+
+    logger.error(outer.message, outer);
+
+    const [record] = exporter.getFinishedLogRecords();
+    expect(JSON.stringify(record)).not.toContain('private-');
+    expect(record?.attributes['exception.message']).toContain('select $1');
+    expect(record?.attributes['db.response.status_code']).toBe('23505');
+  });
+
+  it('preserves ordinary errors with a cyclic cause', () => {
+    const { exporter, logger } = setup();
+    const error = new Error('ordinary');
+    error.cause = error;
+
+    logger.error('Worker failed', error);
+
+    const [record] = exporter.getFinishedLogRecords();
+    expect(record?.body).toBe('Worker failed');
+    expect(record?.attributes['exception.message']).toBe('ordinary');
+  });
+
   it('exports batched OTLP/HTTP logs with the configured headers, so authenticated backends accept them', async () => {
     const received: { authorization: string | null; contentType: string | null; body: string }[] = [];
     const server = Bun.serve({
