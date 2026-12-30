@@ -15,8 +15,13 @@ const levels: Record<LogLevel, { rank: number; severity: SeverityNumber }> = {
 };
 
 function queryError(error: unknown) {
-  if (error instanceof DrizzleQueryError) return error;
-  if (error instanceof Error && error.cause instanceof DrizzleQueryError) return error.cause;
+  const seen = new Set<Error>();
+  let current = error;
+  while (current instanceof Error && !seen.has(current)) {
+    if (current instanceof DrizzleQueryError) return current;
+    seen.add(current);
+    current = current.cause;
+  }
   return undefined;
 }
 
