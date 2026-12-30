@@ -2,7 +2,7 @@ import { env } from '@backend/env';
 import { logger } from '@backend/lib/logger';
 import { routes } from '@backend/routes';
 import cors from '@elysiajs/cors';
-import { Elysia, ElysiaCustomStatusResponse } from 'elysia';
+import { Elysia, ElysiaCustomStatusResponse, type ValidationError } from 'elysia';
 
 const documentation = new Elysia({ name: 'documentation' });
 
@@ -36,6 +36,23 @@ const responseStatus = (response: unknown, fallback: number | string | undefined
   return typeof fallback === 'number' ? fallback : 200;
 };
 
+const invalidRequest = (error: ValidationError) => ({
+  error: 'Validation Error',
+  message: typeof error.customError === 'string' ? error.customError : 'Invalid request data',
+  ...(env.NODE_ENV !== 'production' && { details: error.all }),
+});
+
+const internalError = (message: string) => ({
+  error: 'Internal Server Error',
+  message: env.NODE_ENV === 'production' ? 'Something went wrong' : message,
+});
+
+const describeError = (error: unknown) => {
+  if (error instanceof Error) return error.message;
+  if (error instanceof ElysiaCustomStatusResponse) return JSON.stringify(error.response);
+  return 'Unknown error';
+};
+
 export function createApp() {
   return new Elysia({
     serve: {
@@ -67,38 +84,12 @@ export function createApp() {
           'http.route': route,
         });
         set.status = 500;
-        return {
-          error: 'Internal Server Error',
-          message: env.NODE_ENV === 'production' ? 'Something went wrong' : message,
-        };
+        return internalError(message);
       }
-
-      const isThrownStatus = error instanceof ElysiaCustomStatusResponse;
-      const isThrownClientStatus = isThrownStatus && error.code < 500;
-      const errorName = error instanceof Error ? error.name : String(code);
-      const errorMessage =
-        error instanceof Error ? error.message : isThrownStatus ? JSON.stringify(error.response) : 'Unknown error';
-      const isClientError = code === 'VALIDATION' || code === 'PARSE' || code === 'NOT_FOUND' || isThrownClientStatus;
-
-      if (!isClientError) {
-        logger.error(`${errorName}: ${errorMessage}`, error, {
-          'error.code': String(code),
-          'http.request.method': request.method,
-          'http.route': route,
-        });
-      }
-
-      if (isThrownClientStatus) return;
 
       if (code === 'VALIDATION') {
         set.status = 400;
-        return {
-          error: 'Validation Error',
-          message: typeof error.customError === 'string' ? error.customError : 'Invalid request data',
-          ...(env.NODE_ENV !== 'production' && {
-            details: error.all,
-          }),
-        };
+        return invalidRequest(error);
       }
 
       if (code === 'NOT_FOUND') {
@@ -117,11 +108,18 @@ export function createApp() {
         };
       }
 
+      if (error instanceof ElysiaCustomStatusResponse && error.code < 500) return;
+
+      const errorName = error instanceof Error ? error.name : String(code);
+      const errorMessage = describeError(error);
+      logger.error(`${errorName}: ${errorMessage}`, error, {
+        'error.code': String(code),
+        'http.request.method': request.method,
+        'http.route': route,
+      });
+
       set.status = 500;
-      return {
-        error: 'Internal Server Error',
-        message: env.NODE_ENV === 'production' ? 'Something went wrong' : errorMessage,
-      };
+      return internalError(errorMessage);
     })
     .use(
       cors({
