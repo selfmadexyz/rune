@@ -24,8 +24,7 @@ async function markVerified(email: string) {
   }
 }
 
-async function signIn(request: APIRequestContext) {
-  const email = `browser-${crypto.randomUUID()}@example.invalid`;
+async function signIn(request: APIRequestContext, email = `browser-${crypto.randomUUID()}@example.invalid`) {
   const headers = { 'X-Forwarded-For': clientIp() };
   const signup = await request.post('/api/auth/sign-up/email', {
     data: { email, password, name: 'Browser fixture' },
@@ -122,7 +121,8 @@ test('posts stay reachable across pages and every create, edit or delete refresh
   const db = await database();
   let userId: string | undefined;
   try {
-    userId = await signIn(page.request);
+    const email = `browser-${crypto.randomUUID()}@example.invalid`;
+    userId = await signIn(page.request, email);
     for (let index = 1; index <= 21; index++) {
       await db.query('INSERT INTO posts (title, body, author_id) VALUES ($1, $2, $3)', [
         `Post ${index}`,
@@ -130,6 +130,16 @@ test('posts stay reachable across pages and every create, edit or delete refresh
         userId,
       ]);
     }
+    await page.context().clearCookies();
+    await page.goto('/posts?page=2&unrelated=example');
+    await expect(page).toHaveURL(/\/sign-in\?/);
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/posts?page=2');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    await expect(page).toHaveURL(/\/posts\?page=2$/);
+    await expect(page.getByRole('cell', { name: 'Post 1', exact: true })).toBeVisible();
+
     const initialPage = await page.goto('/posts');
     expect(await initialPage?.text()).not.toContain('Pagination fixture');
     await expect(page.getByRole('row')).toHaveCount(21);
@@ -144,22 +154,52 @@ test('posts stay reachable across pages and every create, edit or delete refresh
     await page.screenshot({ path: test.info().outputPath('posts-mobile.png'), fullPage: true });
     await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
     await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page).toHaveURL(/\/posts\?page=2$/);
+    const oldestPost = page.getByRole('cell', { name: 'Post 1', exact: true });
+    await expect(oldestPost).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/posts$/);
+    await expect(page.getByRole('cell', { name: 'Post 21', exact: true })).toBeVisible();
+    await page.goForward();
+    await expect(oldestPost).toBeVisible();
+    await page.reload();
+    await expect(oldestPost).toBeVisible();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await expect(page).toHaveURL(/\/posts$/);
+    await page.goto('/posts?page=-2');
+    await expect(page.getByRole('cell', { name: 'Post 21', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    const beforeDelete = page.url();
+    await page.goto('/posts?page=2');
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Post 1', exact: true })).toBeVisible();
+    await expect(oldestPost).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
     await page.getByRole('button', { name: 'Delete post', exact: true }).click();
     await page.getByRole('button', { name: 'Delete Post', exact: true }).click();
     await expect(page.getByText('Post deleted successfully!')).toBeVisible();
+    await expect(page).toHaveURL(/\/posts$/);
     await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(21);
     await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await page.goBack();
+    await expect(page).toHaveURL(beforeDelete);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/posts$/);
+    const beforeCreate = page.url();
+    await page.goto('/posts?page=2');
+    await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Create Post', exact: true }).click();
     await page.getByLabel('Title', { exact: true }).fill('Newest post');
     await page.getByLabel('Body', { exact: true }).fill('Created through the real browser form');
     await page.getByRole('dialog').getByRole('button', { name: 'Create Post', exact: true }).click();
     await expect(page.getByText('Post created successfully!')).toBeVisible();
+    await expect(page).toHaveURL(/\/posts$/);
     await expect(page.getByRole('cell', { name: 'Newest post', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
+    await page.goBack();
+    await expect(page).toHaveURL(beforeCreate);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/posts$/);
     await page
       .getByRole('row', { name: /Newest post/ })
       .getByRole('button', { name: 'Edit post' })

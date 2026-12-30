@@ -3,12 +3,13 @@ import { DeletePostAlert } from '@frontend/components/posts/delete-post-alert';
 import { EditPostDialog } from '@frontend/components/posts/edit-post-dialog';
 import { PostsTable } from '@frontend/components/posts/posts-table';
 import { Button } from '@frontend/components/ui/button';
-import { type PostResponse, usePosts } from '@frontend/hooks/posts';
+import { POSTS_PAGE_SIZE, type PostResponse, usePosts } from '@frontend/hooks/posts';
 import { seo } from '@frontend/lib/seo';
 import { PlusSignIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
+import z from 'zod';
 
 const metadata = seo({
   title: 'Posts — Rune',
@@ -17,6 +18,14 @@ const metadata = seo({
 });
 
 export const Route = createFileRoute('/_authenticated/posts')({
+  validateSearch: z.object({
+    page: z
+      .int()
+      .min(2)
+      .max(Math.floor(Number.MAX_SAFE_INTEGER / POSTS_PAGE_SIZE) + 1)
+      .optional()
+      .catch(undefined),
+  }),
   head: () => ({
     meta: [...metadata.meta, { name: 'robots', content: 'noindex, nofollow' }],
     links: [{ rel: 'canonical', href: metadata.canonical }],
@@ -26,14 +35,17 @@ export const Route = createFileRoute('/_authenticated/posts')({
 });
 
 function Posts() {
-  const [page, setPage] = useState(0);
+  const { page = 1 } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const goToPage = (target: number, replace = false) =>
+    navigate({ search: target === 1 ? {} : { page: target }, replace });
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [postToEdit, setPostToEdit] = useState<PostResponse | undefined>(undefined);
   const [postToDelete, setPostToDelete] = useState<PostResponse | undefined>(undefined);
 
-  const { data, isLoading, error } = usePosts(page);
+  const { data, isLoading, error } = usePosts(page - 1);
   const posts = data?.posts ?? [];
 
   const handleCreate = () => {
@@ -81,17 +93,21 @@ function Posts() {
 
       <PostsTable posts={posts} onEdit={handleEdit} onDelete={handleDelete} />
       <nav aria-label="Posts pagination" className="flex items-center justify-between gap-4">
-        <Button variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>
+        <Button variant="outline" disabled={page === 1} onClick={() => goToPage(page - 1)}>
           Previous page
         </Button>
         <span aria-live="polite" className="text-sm text-muted-foreground">
-          Page {page + 1}
+          Page {page}
         </span>
-        <Button variant="outline" disabled={!data?.hasNextPage} onClick={() => setPage((value) => value + 1)}>
+        <Button variant="outline" disabled={!data?.hasNextPage} onClick={() => goToPage(page + 1)}>
           Next page
         </Button>
       </nav>
-      <CreatePostDialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} onCreated={() => setPage(0)} />
+      <CreatePostDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+        onCreated={() => goToPage(1, true)}
+      />
 
       {postToEdit && <EditPostDialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} post={postToEdit} />}
       {postToDelete && (
@@ -100,7 +116,7 @@ function Posts() {
           onOpenChange={setIsDeleteDialogOpen}
           post={postToDelete}
           onDeleted={() => {
-            if (page > 0 && posts.length === 1) setPage((value) => value - 1);
+            if (page > 1 && posts.length === 1) void goToPage(page - 1, true);
           }}
         />
       )}
