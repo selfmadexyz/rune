@@ -4,7 +4,7 @@ import { unwrap } from '@frontend/lib/api';
 import { getClient } from '@frontend/lib/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
-const POSTS_PAGE_SIZE = 20;
+export const POSTS_PAGE_SIZE = 20;
 
 export type PostResponse = Treaty.Data<ReturnType<typeof getClient>['api']['posts']['get']>[number];
 
