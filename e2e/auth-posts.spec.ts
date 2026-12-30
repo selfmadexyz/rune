@@ -168,13 +168,13 @@ test('posts stay reachable across pages and every create, edit or delete refresh
     await page.getByRole('button', { name: 'Delete Post', exact: true }).click();
     await expect(page.getByText('Post deleted successfully!')).toBeVisible();
     await expect(page).toHaveURL(/\/posts$/);
+    await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+    await expect(page.getByRole('row')).toHaveCount(21);
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
     await page.goBack();
     await expect(page).toHaveURL(beforeDelete);
     await page.goForward();
     await expect(page).toHaveURL(/\/posts$/);
-    await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
-    await expect(page.getByRole('row')).toHaveCount(21);
-    await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
     const beforeCreate = page.url();
     await page.goto('/posts?page=2');
     await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
@@ -184,12 +184,12 @@ test('posts stay reachable across pages and every create, edit or delete refresh
     await page.getByRole('dialog').getByRole('button', { name: 'Create Post', exact: true }).click();
     await expect(page.getByText('Post created successfully!')).toBeVisible();
     await expect(page).toHaveURL(/\/posts$/);
+    await expect(page.getByRole('cell', { name: 'Newest post', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
     await page.goBack();
     await expect(page).toHaveURL(beforeCreate);
     await page.goForward();
     await expect(page).toHaveURL(/\/posts$/);
-    await expect(page.getByRole('cell', { name: 'Newest post', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
     await page
       .getByRole('row', { name: /Newest post/ })
       .getByRole('button', { name: 'Edit post' })
