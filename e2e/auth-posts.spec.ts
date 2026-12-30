@@ -24,8 +24,7 @@ async function markVerified(email: string) {
   }
 }
 
-async function signIn(request: APIRequestContext) {
-  const email = `browser-${crypto.randomUUID()}@example.invalid`;
+async function signIn(request: APIRequestContext, email = `browser-${crypto.randomUUID()}@example.invalid`) {
   const headers = { 'X-Forwarded-For': clientIp() };
   const signup = await request.post('/api/auth/sign-up/email', {
     data: { email, password, name: 'Browser fixture' },
@@ -122,7 +121,8 @@ test('posts stay reachable across pages and every create, edit or delete refresh
   const db = await database();
   let userId: string | undefined;
   try {
-    userId = await signIn(page.request);
+    const email = `browser-${crypto.randomUUID()}@example.invalid`;
+    userId = await signIn(page.request, email);
     for (let index = 1; index <= 21; index++) {
       await db.query('INSERT INTO posts (title, body, author_id) VALUES ($1, $2, $3)', [
         `Post ${index}`,
@@ -130,6 +130,16 @@ test('posts stay reachable across pages and every create, edit or delete refresh
         userId,
       ]);
     }
+    await page.context().clearCookies();
+    await page.goto('/posts?page=2&unrelated=example');
+    await expect(page).toHaveURL(/\/sign-in\?/);
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/posts?page=2');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    await expect(page).toHaveURL(/\/posts\?page=2$/);
+    await expect(page.getByRole('cell', { name: 'Post 1', exact: true })).toBeVisible();
+
     const initialPage = await page.goto('/posts');
     expect(await initialPage?.text()).not.toContain('Pagination fixture');
     await expect(page.getByRole('row')).toHaveCount(21);
