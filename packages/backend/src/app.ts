@@ -36,7 +36,7 @@ const responseStatus = (response: unknown, fallback: number | string | undefined
   return typeof fallback === 'number' ? fallback : 200;
 };
 
-const invalidRequest = (error: ValidationError) => ({
+const invalidRequest = (error: Readonly<ValidationError>) => ({
   error: 'Validation Error',
   message: typeof error.customError === 'string' ? error.customError : 'Invalid request data',
   ...(env.NODE_ENV !== 'production' && { details: error.all }),
