@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { createLogger, otlpLogProcessor } from '@backend/lib/logger';
 import { SeverityNumber } from '@opentelemetry/api';
 import { InMemoryLogRecordExporter, SimpleLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { DrizzleQueryError } from 'drizzle-orm';
 
 const setup = (level: 'debug' | 'info' | 'warn' | 'error' = 'info') => {
   const exporter = new InMemoryLogRecordExporter();
@@ -49,6 +50,41 @@ describe('createLogger', () => {
     expect(record?.attributes['exception.message']).toBe('boom');
     expect(String(record?.attributes['exception.stacktrace'])).toContain('TypeError: boom');
     expect(record?.attributes['error.code']).toBe('UNKNOWN');
+  });
+
+  it('keeps only SQL and SQLSTATE from failed queries, so neither the title nor the cause exposes values', () => {
+    const { exporter, logger } = setup();
+    const email = 'private@example.test';
+    const query = 'insert into users (email, name) values ($1, $2)';
+    const cause = Object.assign(new Error(`duplicate key: ${email}`), {
+      code: '23505',
+      detail: `Key (email)=(${email}) already exists.`,
+    });
+    const error = new DrizzleQueryError(query, [email, 'private-name'], cause);
+
+    logger.error(`${error.name}: ${error.message}`, error, { 'http.route': '/api/users' });
+
+    const [record] = exporter.getFinishedLogRecords();
+    expect(JSON.stringify(record)).not.toContain(email);
+    expect(JSON.stringify(record)).not.toContain('private-name');
+    expect(record?.attributes['exception.message']).toContain(query);
+    expect(record?.attributes['db.response.status_code']).toBe('23505');
+    expect(record?.attributes['http.route']).toBe('/api/users');
+  });
+
+  it('redacts a wrapped query and ignores arbitrary driver codes, so nested parameters stay private', () => {
+    const { exporter, logger } = setup();
+    const cause = Object.assign(new Error('private-detail'), { code: 'private-code' });
+    const query = new DrizzleQueryError('select $1', ['private-value'], cause);
+
+    logger.error('Worker failed', new Error(query.message, { cause: query }));
+    logger.error('Query failed', query);
+
+    const records = exporter.getFinishedLogRecords();
+    expect(records).toHaveLength(2);
+    expect(JSON.stringify(records)).not.toContain('private-');
+    expect(records[0]?.attributes['exception.message']).toContain('select $1');
+    expect(records[1]?.attributes['db.response.status_code']).toBeUndefined();
   });
 
   it('exports batched OTLP/HTTP logs with the configured headers, so authenticated backends accept them', async () => {
