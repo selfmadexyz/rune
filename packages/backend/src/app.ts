@@ -59,6 +59,20 @@ export function createApp() {
       });
     })
     .onError(({ code, error, set, request, route }) => {
+      if (code === 'VALIDATION' && error.type === 'response') {
+        const message = 'Response validation failed';
+        logger.error(message, undefined, {
+          'error.code': code,
+          'http.request.method': request.method,
+          'http.route': route,
+        });
+        set.status = 500;
+        return {
+          error: 'Internal Server Error',
+          message: env.NODE_ENV === 'production' ? 'Something went wrong' : message,
+        };
+      }
+
       const isThrownStatus = error instanceof ElysiaCustomStatusResponse;
       const isThrownClientStatus = isThrownStatus && error.code < 500;
       const errorName = error instanceof Error ? error.name : String(code);
