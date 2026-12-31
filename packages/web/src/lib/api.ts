@@ -11,20 +11,21 @@ class ApiError extends Error {
   }
 }
 
+export async function normalizeResponse(response: Response) {
+  if (response.ok) return response;
+  try {
+    await response.clone().json();
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    headers.delete('content-type');
+    return new Response(null, { status: response.status, headers });
+  }
+}
+
 export const edenFetcher = Object.assign(
-  async (input: RequestInfo | URL, options?: RequestInit) => {
-    const response = await fetch(input, options);
-    if (response.ok) return response;
-    try {
-      await response.clone().json();
-      return response;
-    } catch {
-      const headers = new Headers(response.headers);
-      headers.delete('content-length');
-      headers.delete('content-type');
-      return new Response(null, { status: response.status, headers });
-    }
-  },
+  async (input: RequestInfo | URL, options?: RequestInit) => normalizeResponse(await fetch(input, options)),
   { preconnect: fetch.preconnect },
 );
 
