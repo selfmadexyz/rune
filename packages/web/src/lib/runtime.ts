@@ -20,12 +20,20 @@ export function createHandler(files: ReadonlyMap<string, Blob>, render: (request
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
-    return new Response(request.method === 'HEAD' ? null : file || response.body, {
+    return new Response(responseBody({ method: request.method, file, response }), {
       status: response.status,
       statusText: response.statusText,
       headers,
     });
   };
+}
+
+type ResponseBodyArgs = { method: string; file: Blob | false | undefined; response: Response };
+
+function responseBody({ method, file, response }: ResponseBodyArgs) {
+  if (method !== 'HEAD') return file || response.body;
+  if (!file) void response.body?.cancel().catch(() => console.error('Response stream cleanup failed'));
+  return null;
 }
 
 type CacheArgs = { path: string; staticFile: boolean; cacheable: boolean };

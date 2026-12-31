@@ -80,3 +80,27 @@ test('missing icons and metadata writes bypass public caching, so only successfu
     ).body,
   ).toBeNull();
 });
+
+test('dynamic HEAD cancels the stream without waiting, so the renderer can release its resources', async () => {
+  const cleanup = Promise.withResolvers<void>();
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    cancel() {
+      cancelled = true;
+      return cleanup.promise;
+    },
+  });
+  const handle = createHandler(
+    new Map(),
+    async () => new Response(stream, { status: 202, headers: { 'Content-Type': 'text/html' } }),
+  );
+  try {
+    const response = await handle(new Request('https://example.org/sign-in', { method: 'HEAD' }));
+    expect(response.status).toBe(202);
+    expect(response.headers.get('content-type')).toBe('text/html');
+    expect(response.body).toBeNull();
+    expect(cancelled).toBe(true);
+  } finally {
+    cleanup.resolve();
+  }
+});
