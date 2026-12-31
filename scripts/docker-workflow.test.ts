@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 type Step = { uses?: string; run?: string; if?: string; with?: Record<string, string> };
 
@@ -15,7 +18,7 @@ const docker = Bun.YAML.parse(await Bun.file('.github/workflows/docker.yml').tex
       permissions?: Record<string, string>;
       strategy: { matrix: { include: { name: string }[] } };
     };
-    publish: { needs: string; if: string };
+    publish: { needs: string; if: string; steps: Step[] };
   };
 };
 const { build, publish } = docker.jobs;
@@ -51,4 +54,52 @@ test('release archives and publication share the gate, so a failed smoke blocks 
   expect(build.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))?.if).toBe('inputs.publish');
   expect(publish.needs).toBe('build');
   expect(publish.if).toBe('inputs.publish');
+});
+
+test('only successful pushes record digests, so rollback identifies the published image', () => {
+  const script = publish.steps.find((step) => step.run?.includes('docker push'))?.run;
+  if (!script) throw new Error('Missing publication step');
+  const digest = 'sha256:' + 'a'.repeat(64);
+  const tag = 'ghcr.io/example/elysium-web:sha-123';
+  for (const [value, code] of [
+    [digest, 0],
+    ['invalid', 0],
+    [digest, 1],
+  ] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'publish-'));
+    const summary = join(dir, 'summary');
+    try {
+      const result = Bun.spawnSync(
+        [
+          'bash',
+          '-ec',
+          `
+        docker() {
+          if [[ "$1" == push ]]; then
+            echo "sha-123: digest: $DIGEST size: 123"
+            return "$CODE"
+          fi
+        }
+        ${script}
+      `,
+        ],
+        {
+          env: {
+            PATH: process.env.PATH,
+            IMAGE: 'local:smoke',
+            TAGS: tag,
+            RUNNER_TEMP: dir,
+            GITHUB_STEP_SUMMARY: summary,
+            DIGEST: value,
+            CODE: String(code),
+          },
+        },
+      );
+      const success = value === digest && code === 0;
+      expect(result.success).toBe(success);
+      if (success) expect(readFileSync(summary, 'utf8').trim()).toBe(`ghcr.io/example/elysium-web@${digest} (${tag})`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 });
