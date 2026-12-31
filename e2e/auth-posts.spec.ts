@@ -290,14 +290,19 @@ test('concurrent sessions stay separate, so each reader sees only their own post
     expect(htmlA).not.toContain(b);
     expect(htmlB).toContain(b);
     expect(htmlB).not.toContain(a);
-    const [mine, theirs, denied] = await Promise.all([
+    const [mine, theirs, owned, denied] = await Promise.all([
       first.request.get('/api/posts/'),
       second.request.get('/api/posts/'),
+      first.request.get(`/api/posts/${result.rows[0].id}`),
       second.request.get(`/api/posts/${result.rows[0].id}`),
     ]);
     expect(await mine.json()).toMatchObject([{ title: 'Private A' }]);
     expect(await theirs.json()).toMatchObject([{ title: 'Private B' }]);
+    expect(owned.status()).toBe(200);
+    expect(await owned.json()).toEqual({ id: result.rows[0].id, title: 'Private A', body: 'A', authorId: one });
     expect(denied.status()).toBe(404);
+    expect(denied.headers()['content-type']).toContain('application/json');
+    expect(await denied.json()).toEqual({ error: 'Not Found', message: 'Post not found' });
     const home = await first.request.get('/');
     expect(home.status()).toBe(200);
     const preview = await home.text();
