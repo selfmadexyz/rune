@@ -16,16 +16,14 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'bun --no-env-file packages/web/.output/server/index.mjs',
+    command: 'bun --no-env-file packages/web/dist/index.mjs',
     url: `${baseURL}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
     env: {
       NODE_ENV: 'production',
       HOST: '127.0.0.1',
-      NITRO_HOST: '127.0.0.1',
       PORT: '3100',
-      NITRO_PORT: '3100',
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5432/elysium_test',
       BETTER_AUTH_SECRET: 'elysium-e2e-only-secret-do-not-use-in-production',
       BETTER_AUTH_URL: baseURL,

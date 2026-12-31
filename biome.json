@@ -10,8 +10,6 @@
       "!**/routeTree.gen.ts",
       "!**/node_modules",
       "!**/.git",
-      "!**/.output",
-      "!**/.nitro",
       "!**/dist",
       "!**/coverage",
       "!**/playwright-report",
@@ -98,7 +96,7 @@
       }
     },
     {
-      "includes": ["packages/web/**", "!packages/web/src/routes/api.$.ts", "!packages/web/src/lib/api.server.ts"],
+      "includes": ["packages/web/**", "!packages/web/src/lib/api.server.ts"],
       "linter": {
         "rules": {
           "style": {

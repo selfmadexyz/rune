@@ -35,9 +35,10 @@ ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
 
-COPY --from=build --chown=bun:bun /app/packages/web/.output ./packages/web/.output
+COPY --from=build --chown=bun:bun /app/packages/web/dist/index.mjs ./index.mjs
+COPY --from=build --chown=bun:bun /app/packages/web/dist/client ./client
 COPY --from=build --chown=bun:bun /app/migrate ./migrate
 
 USER bun
 EXPOSE 3000
-CMD ["bun", "packages/web/.output/server/index.mjs"]
+CMD ["bun", "index.mjs"]
