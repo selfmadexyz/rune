@@ -20,7 +20,6 @@ const server = Bun.serve({
 async function shutdown() {
   setTimeout(() => process.exit(1), 10000).unref();
   await server.stop();
-  process.exit(0);
 }
 
 process.once('SIGINT', shutdown);
