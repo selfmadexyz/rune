@@ -268,3 +268,47 @@ test('the account page updates the profile, changes the password and requests de
     await db.end();
   }
 });
+
+test('concurrent sessions stay separate, so each reader sees only their own posts', async ({ browser, baseURL }) => {
+  const db = await database();
+  const first = await browser.newContext({ baseURL });
+  const second = await browser.newContext({ baseURL });
+  const a = `first-${crypto.randomUUID()}@example.invalid`;
+  const b = `second-${crypto.randomUUID()}@example.invalid`;
+  try {
+    const [one, two] = await Promise.all([signIn(first.request, a), signIn(second.request, b)]);
+    const result = await db.query(
+      'INSERT INTO posts (title, body, author_id) VALUES ($1,$2,$3),($4,$5,$6) RETURNING id',
+      ['Private A', 'A', one, 'Private B', 'B', two],
+    );
+    const [left, right] = await Promise.all([first.request.get('/posts'), second.request.get('/posts')]);
+    expect(left.headers()['cache-control']).toContain('no-store');
+    expect(right.headers()['cache-control']).toContain('no-store');
+    const htmlA = await left.text();
+    const htmlB = await right.text();
+    expect(htmlA).toContain(a);
+    expect(htmlA).not.toContain(b);
+    expect(htmlB).toContain(b);
+    expect(htmlB).not.toContain(a);
+    const [mine, theirs, denied] = await Promise.all([
+      first.request.get('/api/posts/'),
+      second.request.get('/api/posts/'),
+      second.request.get(`/api/posts/${result.rows[0].id}`),
+    ]);
+    expect(await mine.json()).toMatchObject([{ title: 'Private A' }]);
+    expect(await theirs.json()).toMatchObject([{ title: 'Private B' }]);
+    expect(denied.status()).toBe(404);
+    const home = await first.request.get('/');
+    expect(home.status()).toBe(200);
+    const preview = await home.text();
+    expect(preview).toContain('og:title');
+    expect(preview).not.toContain(b);
+    expect(preview).not.toContain('Private B');
+    expect(preview).not.toContain('Private A');
+    expect(preview).not.toContain(a);
+  } finally {
+    await Promise.all([first.close(), second.close()]);
+    await db.query('DELETE FROM "user" WHERE email IN ($1,$2)', [a, b]);
+    await db.end();
+  }
+});
