@@ -56,3 +56,38 @@ test('the private app redirects visitors and the API denies access', async ({ pa
   await expect(page).toHaveURL(/\/sign-in(?:\?|$)/);
   await expect(page.getByLabel('Email', { exact: true })).toBeEditable();
 });
+
+test('unknown paths retain their response format, so clients can distinguish API and document errors', async ({
+  request,
+}) => {
+  const api = await request.get('/api/missing-test-route');
+  expect(api.status()).toBe(404);
+  expect(await api.text()).toBe('');
+  const document = await request.get('/missing-test-route');
+  expect(document.status()).toBe(404);
+  expect(document.headers()['content-type']).toContain('text/html');
+});
+
+test('server-rendered forms have distinct social previews before hydration, so crawlers see the requested page', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto('/sign-in');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Sign in — Rune');
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'content',
+      'Sign in to your Rune account.',
+    );
+    await page.goto('/sign-up');
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Create an account — Rune');
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+      'content',
+      'Create your Rune account.',
+    );
+  } finally {
+    await context.close();
+  }
+});
