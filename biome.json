@@ -98,7 +98,7 @@
       }
     },
     {
-      "includes": ["packages/web/**", "!packages/web/src/routes/api.$.ts", "!packages/web/src/lib/auth-server.ts"],
+      "includes": ["packages/web/**", "!packages/web/src/routes/api.$.ts", "!packages/web/src/lib/api.server.ts"],
       "linter": {
         "rules": {
           "style": {
