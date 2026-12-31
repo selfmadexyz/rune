@@ -54,7 +54,7 @@ PORT=3000 bun --env-file=packages/backend/.env run dev
 
 Rune starts PostgreSQL, applies migrations and serves the app. [Sign up](http://localhost:3000/sign-up), open the verification link in your terminal and create your first [post](http://localhost:3000/posts).
 
-Vite handles development and hot reload. To test the production entry locally, stop the dev process and keep the migrated database running.
+Vite handles development and hot reload. To test the production entry locally, stop the dev process and keep the migrated database running. Verify a test account during development first. The local production preview uses console transport, which suppresses outgoing mail in production mode.
 
 ```bash
 bun run build

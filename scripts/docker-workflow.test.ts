@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -59,7 +59,7 @@ test('release archives and publication share the gate, so a failed smoke blocks 
 test('only successful pushes record digests, so rollback identifies the published image', () => {
   const script = publish.steps.find((step) => step.run?.includes('docker push'))?.run;
   if (!script) throw new Error('Missing publication step');
-  const digest = 'sha256:' + 'a'.repeat(64);
+  const digest = `sha256:${'a'.repeat(64)}`;
   const tag = 'ghcr.io/example/elysium-web:sha-123';
   for (const [value, code] of [
     [digest, 0],
@@ -98,6 +98,7 @@ test('only successful pushes record digests, so rollback identifies the publishe
       const success = value === digest && code === 0;
       expect(result.success).toBe(success);
       if (success) expect(readFileSync(summary, 'utf8').trim()).toBe(`ghcr.io/example/elysium-web@${digest} (${tag})`);
+      else expect(existsSync(summary) ? readFileSync(summary, 'utf8') : '').toBe('');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
