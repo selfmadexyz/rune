@@ -252,3 +252,13 @@ it('cancels a stalled API body, so receiving headers cannot disable the SSR dead
   controller.abort();
   await expect(result).rejects.toThrow();
 }, 1500);
+
+it('retains a bodyless JSON 401, so an expired session is distinguishable from an outage', async () => {
+  using _dispatch = spyOn(api, 'dispatchApi').mockImplementation(
+    async () => new Response(null, { status: 401, headers: { 'Content-Type': 'application/json' } }),
+  );
+  await expect(unwrap(createServerClient(incoming).api.posts.get())).rejects.toMatchObject({
+    status: 401,
+    message: 'The request failed',
+  });
+});
