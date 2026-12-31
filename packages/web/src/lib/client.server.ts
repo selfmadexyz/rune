@@ -17,7 +17,7 @@ const inProcess = Object.assign(
       const response = await Promise.race([dispatchApi(request), aborted.promise]);
       if (response.status >= 300 && response.status < 400 && response.headers.has('location'))
         throw new Error('Unexpected API redirect');
-      if (!response.body) return response;
+      if (!response.body) return normalizeResponse(response);
       const body = response.body.pipeThrough(new TransformStream(), { signal });
       return await normalizeResponse(
         new Response(body, { headers: response.headers, status: response.status, statusText: response.statusText }),
