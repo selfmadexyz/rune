@@ -25,10 +25,22 @@ Start defaults to SSR for a route without an explicit override. The examples mak
 
 ## A project that only needs a SPA
 
-TanStack Start supports `spa: { enabled: true }` in its Vite plugin configuration. Remove this starter's explicit `prerender`/`pages` configuration when switching to a plain SPA shell. The API still needs a Bun server: serving the frontend from a static CDN does not host Elysia, authentication or PostgreSQL access.
+TanStack Start supports `spa: { enabled: true }` in its Vite plugin configuration. Replace the runtime HTML map with a tested shell fallback and remove the explicit `prerender`/`pages` configuration when switching to a plain SPA shell. The API still needs a Bun server: serving the frontend from a static CDN does not host Elysia, authentication or PostgreSQL access.
 
 If pages need search indexing or link previews, keep their metadata and content in generated HTML or server responses. Browser-only meta changes are insufficient for crawlers that do not execute JavaScript. The shared SEO helper provides titles, descriptions, canonical URLs, Open Graph and Twitter tags.
 
 ## Backend ownership
 
-Keep CRUD and complex workflows in Elysia services rather than duplicating them in Start server functions. Start's server functions should adapt web-specific concerns such as request sessions or SSR data loading. The default deployment runs the built Start/Nitro server and its embedded Elysia `/api` handler on one origin, plus PostgreSQL and a separate one-shot migration job.
+Keep CRUD and complex workflows in Elysia services rather than duplicating them in Start server functions. Start's server functions should adapt web-specific concerns such as request sessions or SSR data loading. The production Bun process runs Start and Elysia together. A server-side Eden client uses a per-request fetcher that passes the request to Elysia in memory. Its localhost URL supplies a URL for the Request constructor. No loopback listener is required. Better Auth reads cookies on the server and forwards every renewed cookie to the browser. The route guard receives only the user name and email.
+
+## Verify the generated pages
+
+From the repository root with the production build running locally, compare both routes with their files. Repeat with JavaScript disabled to inspect the title, canonical URL and Open Graph tags.
+
+```bash
+for path in / /get-started; do
+  curl -fsS "http://localhost:3000$path" | cmp - "packages/web/dist/client${path%/}/index.html" || exit 1
+done
+```
+
+A new generated route needs both a Vite `pages` entry and an explicit URL mapping in `packages/web/runtime.mjs`. Extend `e2e/render-artifacts.spec.ts` and verify client navigation after hydration. The runtime skips other HTML and source maps.

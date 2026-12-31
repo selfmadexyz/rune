@@ -7,7 +7,7 @@
 
 A full-stack TypeScript starter for **React 19 and Elysia on Bun**.
 
-One server runs TanStack Start and the API on the same origin. Rune includes pre-rendered public pages, Better Auth sessions and a private posts app backed by PostgreSQL.
+One Bun process serves generated HTML, TanStack Start SSR and the Elysia API on the same origin. Rune includes pre-rendered public pages, Better Auth sessions and a private posts app backed by PostgreSQL.
 
 [Quick start](#quick-start) · [Architecture](docs/architecture.md) · [Deployment](docs/deployment.md) · [Troubleshooting](docs/troubleshooting.md)
 
@@ -54,4 +54,13 @@ PORT=3000 bun --env-file=packages/backend/.env run dev
 
 Rune starts PostgreSQL, applies migrations and serves the app. [Sign up](http://localhost:3000/sign-up), open the verification link in your terminal and create your first [post](http://localhost:3000/posts).
 
-[Local API docs](http://localhost:3000/api/swagger) · [Commands](docs/architecture.md#commands) · [Configuration](docs/architecture.md#configuration) · [Rendering](docs/rendering.md) · [MIT license](LICENSE)
+Vite handles development and hot reload. To test the production entry locally, stop the dev process and keep the migrated database running.
+
+```bash
+bun run build
+EMAIL_TRANSPORT=console NODE_ENV=production HOST=127.0.0.1 PORT=3000 bun --env-file=packages/backend/.env packages/web/dist/index.mjs
+```
+
+Open [the app](http://localhost:3000) and check [API health](http://localhost:3000/api/health). The [deployment guide](docs/deployment.md) covers the bundled server, assets, migration job and rollback.
+
+[Development-only API docs](http://localhost:3000/api/swagger) · [Commands](docs/architecture.md#commands) · [Configuration](docs/architecture.md#configuration) · [Rendering](docs/rendering.md) · [MIT license](LICENSE)

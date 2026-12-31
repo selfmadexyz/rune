@@ -7,6 +7,8 @@ paths:
 
 # Backend and contracts
 
+The shared web entry calls `app.fetch(request)` directly. Keep listener startup in the standalone entry and test API status, callback and cookie behavior on the built origin.
+
 Repo-wide rules (module layout, contracts, `auth: true`, ownership and 404, `status()` errors, env, migrations) are in `AGENTS.md`; this file adds what only these packages need.
 
 - `ID` params use `postIdParams` (`z.coerce.number<number>()`, bounded to Postgres `integer`, 1 – 2 147 483 647); params and query parse strings, so they use `z.coerce` with an explicit input type to keep Eden typed; list endpoints bound `limit` and `offset`.

@@ -48,6 +48,14 @@ Check the unified process's backend environment, PostgreSQL readiness, migration
 
 Development OpenAPI lives at `/api/swagger` on either server. A 404 there in production is expected.
 
+## Unexpected sign-in redirect or server error
+
+A missing or expired session redirects a protected document to `/sign-in`. A protected API read returns `401`. Check the cookie host, HTTPS settings, expiry and separate renewal headers. A server error during session lookup calls for checking runtime configuration, PostgreSQL, the migration journal and server logs. Keep session cookies and secrets out of logs. A healthy `/api/health` alone does not establish database connectivity.
+
+## Public HTML changes across requests
+
+[Compare the served bytes](rendering.md#verify-the-generated-pages) directly on the built origin. Check that the release contains the matching `client/` directory, both prerendered files and the expected JS assets. If the local bytes match, inspect proxy redirects, cached releases and HTML transforms. Vite development renders on demand.
+
 ## Google sign-in fails
 
 Confirm that the ID and secret belong to the same OAuth application, runtime values are present, and `APP_URL`/`BETTER_AUTH_URL` match the exact browser origin. Register `<BETTER_AUTH_URL>/api/auth/callback/google` with the provider; locally this is `http://localhost:3000/api/auth/callback/google`. Production uses HTTPS. Browser tests do not exercise a real provider exchange.

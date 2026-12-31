@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Configuration](#configuration) · [Commands](#commands) · [Deployment](deployment.md) · [Troubleshooting](troubleshooting.md)
 
-TanStack Start serves React pages and forwards `/api/*` requests to Elysia in the same Bun process. The [API adapter](../packages/web/src/routes/api.$.ts) calls `app.fetch(request)` directly. Only the backend talks to PostgreSQL.
+The [shared entry](../packages/web/src/server.ts) sends `/api` and `/api/*` directly to Elysia through [app.fetch](../packages/web/src/lib/api.server.ts). TanStack Start handles server functions and document rendering. In production the [Bun listener](../packages/web/runtime.mjs) serves generated HTML and assets first. Only the backend talks to PostgreSQL.
 
 ## How posts work
 
@@ -56,7 +56,7 @@ Run `bun run typecheck` and check the [model tests](../packages/backend/test/pos
 
 | Location | Responsibility |
 | --- | --- |
-| [Web routes](../packages/web/src/routes/) | Pages, metadata, authentication redirects and API dispatch |
+| [Web routes](../packages/web/src/routes/) | Pages, metadata, authentication redirects |
 | [Router](../packages/web/src/router.tsx) | A fresh router and QueryClient per invocation, mutation feedback and invalidation |
 | [Web helpers](../packages/web/src/lib/) | Eden, auth clients, server session reads and SEO |
 | [Query hooks](../packages/web/src/hooks/) | Client data access and mutation metadata |
@@ -125,7 +125,7 @@ Run these scripts from the repository root. See [package.json](../package.json) 
 | `bun run typecheck` | Check the harness, contracts, backend and web packages. |
 | `bun run test` | Run harness and package tests. |
 | `bun run test:integration` | Run backend tests against a disposable PostgreSQL instance. |
-| `bun run build` | Build the Start/Nitro server and type-check the web app. |
+| `bun run build` | Generate public HTML, bundle the Bun listener and type-check the web app. |
 | `bun run test:e2e` | Run Playwright against the built server. |
 | `bun run image:migrate` / `bun run image:migrate:run` | Build the migration image or run it against local Compose PostgreSQL. |
 | `bun run audit` | Check production dependencies for high and critical advisories. |
@@ -149,7 +149,7 @@ Rune was originally published as Elysium. Existing installations keep the `@elys
 
 After a table change, run `bun run db:generate`, review the SQL and commit the schema and migration together. [Migration 0002](deployment.md#existing-posts-and-migration-0002) requires a reviewed ownership backfill for existing posts.
 
-Upgrade Bun, TanStack, Vite, Tailwind and Better Auth together where their versions depend on one another. Check the root dependency overrides when upgrading. The `esbuild` override exceeds Drizzle Kit's declared range. Retest migration generation before removing it. Nitro 3 is currently a beta dependency.
+Upgrade Bun, TanStack, Vite, Tailwind and Better Auth together where their versions depend on one another. Check the root dependency overrides when upgrading. The `esbuild` override exceeds Drizzle Kit's declared range. Retest migration generation before removing it.
 
 The repository builds web and migration images. You choose the deployment environment. Replace the sample posts and branding, define access and recovery policies, configure mail, review rate limits, and verify backups and monitoring before launch.
 
