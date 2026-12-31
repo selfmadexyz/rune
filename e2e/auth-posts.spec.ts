@@ -273,33 +273,39 @@ test('concurrent sessions stay separate, so each reader sees only their own post
   const db = await database();
   const first = await browser.newContext({ baseURL });
   const second = await browser.newContext({ baseURL });
-  const a = `first-${crypto.randomUUID()}@example.invalid`;
-  const b = `second-${crypto.randomUUID()}@example.invalid`;
+  const firstEmail = `first-${crypto.randomUUID()}@example.invalid`;
+  const secondEmail = `second-${crypto.randomUUID()}@example.invalid`;
   try {
-    const [one, two] = await Promise.all([signIn(first.request, a), signIn(second.request, b)]);
+    const [firstUserId, secondUserId] = await Promise.all([
+      signIn(first.request, firstEmail),
+      signIn(second.request, secondEmail),
+    ]);
     const result = await db.query(
       'INSERT INTO posts (title, body, author_id) VALUES ($1,$2,$3),($4,$5,$6) RETURNING id',
-      ['Private A', 'A', one, 'Private B', 'B', two],
+      ['Private A', 'A', firstUserId, 'Private B', 'B', secondUserId],
     );
-    const [left, right] = await Promise.all([first.request.get('/posts'), second.request.get('/posts')]);
-    expect(left.headers()['cache-control']).toContain('no-store');
-    expect(right.headers()['cache-control']).toContain('no-store');
-    const htmlA = await left.text();
-    const htmlB = await right.text();
-    expect(htmlA).toContain(a);
-    expect(htmlA).not.toContain(b);
-    expect(htmlB).toContain(b);
-    expect(htmlB).not.toContain(a);
-    const [mine, theirs, owned, denied] = await Promise.all([
+    const [firstDocument, secondDocument] = await Promise.all([
+      first.request.get('/posts'),
+      second.request.get('/posts'),
+    ]);
+    expect(firstDocument.headers()['cache-control']).toContain('no-store');
+    expect(secondDocument.headers()['cache-control']).toContain('no-store');
+    const firstHtml = await firstDocument.text();
+    const secondHtml = await secondDocument.text();
+    expect(firstHtml).toContain(firstEmail);
+    expect(firstHtml).not.toContain(secondEmail);
+    expect(secondHtml).toContain(secondEmail);
+    expect(secondHtml).not.toContain(firstEmail);
+    const [firstList, secondList, owned, denied] = await Promise.all([
       first.request.get('/api/posts/'),
       second.request.get('/api/posts/'),
       first.request.get(`/api/posts/${result.rows[0].id}`),
       second.request.get(`/api/posts/${result.rows[0].id}`),
     ]);
-    expect(await mine.json()).toMatchObject([{ title: 'Private A' }]);
-    expect(await theirs.json()).toMatchObject([{ title: 'Private B' }]);
+    expect(await firstList.json()).toMatchObject([{ title: 'Private A' }]);
+    expect(await secondList.json()).toMatchObject([{ title: 'Private B' }]);
     expect(owned.status()).toBe(200);
-    expect(await owned.json()).toEqual({ id: result.rows[0].id, title: 'Private A', body: 'A', authorId: one });
+    expect(await owned.json()).toEqual({ id: result.rows[0].id, title: 'Private A', body: 'A', authorId: firstUserId });
     expect(denied.status()).toBe(404);
     expect(denied.headers()['content-type']).toContain('application/json');
     expect(await denied.json()).toEqual({ error: 'Not Found', message: 'Post not found' });
@@ -307,13 +313,13 @@ test('concurrent sessions stay separate, so each reader sees only their own post
     expect(home.status()).toBe(200);
     const preview = await home.text();
     expect(preview).toContain('og:title');
-    expect(preview).not.toContain(b);
+    expect(preview).not.toContain(secondEmail);
     expect(preview).not.toContain('Private B');
     expect(preview).not.toContain('Private A');
-    expect(preview).not.toContain(a);
+    expect(preview).not.toContain(firstEmail);
   } finally {
     await Promise.all([first.close(), second.close()]);
-    await db.query('DELETE FROM "user" WHERE email IN ($1,$2)', [a, b]);
+    await db.query('DELETE FROM "user" WHERE email IN ($1,$2)', [firstEmail, secondEmail]);
     await db.end();
   }
 });
