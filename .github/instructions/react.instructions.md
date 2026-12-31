@@ -15,7 +15,8 @@ Repo-wide rules (Query cache and invalidation, `unwrap()`, per-request `getRoute
 - React Compiler is not enabled: keep existing `useMemo`/`useCallback`/`memo` and add one only for a measured cost.
 - `toSorted`/`toReversed` over mutating `sort`/`reverse`.
 - Any new dependency is asked first. Reuse `src/components/ui/` (Base UI), `cn`, Hugeicons and TanStack Form before adding anything.
-- Routes are files in `src/routes/`. A new public page that should be prerendered is added to `pages` in `vite.config.ts`; a private page goes under `_authenticated`.
+- Routes are files in `src/routes/`. A new public page that should be prerendered is added to `pages` in `vite.config.ts` and the explicit HTML map in `runtime.mjs`. Test served bytes in `e2e/render-artifacts.spec.ts`. Put private pages under `_authenticated`.
+- Use `lib/api.server.ts` for server-only backend imports. Keep SSR Eden clients request-scoped and forward each renewed cookie separately.
 - Browser-only APIs never run during SSR.
 - A page that reads server data shows its loading, empty and error states.
 - UI copy states the state or the action: titles ≤ 5 words, descriptions one short clause, no hedging.

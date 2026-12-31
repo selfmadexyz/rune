@@ -1,6 +1,6 @@
 # Rune — agent instructions
 
-Full-stack Bun starter: a React 19 / TanStack Start app rendered by Nitro, with an Elysia `/api` served from the same process, Better Auth sessions (email + Google) and PostgreSQL through Drizzle. It ships one feature, private per-user posts, and publishes two Docker images (web runtime and one-shot migrate). Read by Claude Code (through `CLAUDE.md`), Copilot code review and other agents. Personal setup (local paths, worktrees, preferences) goes in a gitignored `CLAUDE.local.md`.
+Full-stack Bun starter: a React 19 / TanStack Start app served by Bun, with an Elysia `/api` served from the same process, Better Auth sessions (email + Google) and PostgreSQL through Drizzle. It ships one feature, private per-user posts, and publishes two Docker images (web runtime and one-shot migrate). Read by Claude Code (through `CLAUDE.md`), Copilot code review and other agents. Personal setup (local paths, worktrees, preferences) goes in a gitignored `CLAUDE.local.md`.
 
 ## Comments — hard rule
 
@@ -20,24 +20,24 @@ Before every commit, and before every push that answers a review: list the comme
 
 | Package | Alias | Dev port | What |
 | --- | --- | --- | --- |
-| `packages/web` | `@frontend/*` | 3000 (`vite dev`) | TanStack Start file routes, React pages, Query hooks, Nitro SSR; `/api/*` is dispatched to Elysia by `src/routes/api.$.ts` |
+| `packages/web` | `@frontend/*` | 3000 (`vite dev`) | TanStack Start file routes, React pages, Query hooks, Start SSR and direct Elysia dispatch for `/api` and `/api/*` in `src/server.ts` |
 | `packages/backend` | `@backend/*` | 3001 (`dev:backend`, standalone) | Elysia app, Better Auth, Drizzle schema/migrations, feature services |
 | `packages/contracts` | `@elysium/contracts/*` | — | Browser-safe Zod request schemas shared by Elysia and forms |
-| `e2e/` | — | 3100 (built Nitro server) | Playwright smoke and authenticated flows |
+| `e2e/` | — | 3100 (built Bun server) | Playwright smoke and authenticated flows |
 | `scripts/`, `.githooks/` | — | — | Comment check, pre-push hook, image smoke |
 
-Stack: Bun 1.5.0 workspaces, TypeScript, React 19, TanStack Start/Router/Query/Form, Vite + Nitro, Tailwind + Base UI (`src/components/ui/`), Elysia + Zod + Eden, Better Auth, Drizzle + PostgreSQL 17, Biome, Bun test (backend, web, harness), Playwright (e2e).
+Stack: Bun 1.5.0 workspaces, TypeScript, React 19, TanStack Start/Router/Query/Form, Vite, Tailwind + Base UI (`src/components/ui/`), Elysia + Zod + Eden, Better Auth, Drizzle + PostgreSQL 17, Biome, Bun test (backend, web, harness), Playwright (e2e).
 
 ## Data
 
 PostgreSQL → Drizzle service (`modules/<feature>/service.ts`) → Elysia route + Zod (`modules/<feature>/index.ts`) → Eden `treaty<App>` (`web/src/lib/client.ts`) → TanStack Query hook (`web/src/hooks/<feature>.ts`) → React.
 
 - PostgreSQL is the source of truth; the browser holds only the Query cache. A mutation declares the owning query key prefix in `meta.invalidates` (`['posts']`), which the `MutationCache` in `getRouter()` invalidates on success; it never patches local copies.
-- Every API response is `Cache-Control: no-store` (`backend/src/app.ts`); only static assets get public cache headers (`web/vite.config.ts` `routeRules`). A session-dependent response never gets a public or shared cache entry.
+- Every API response is `Cache-Control: no-store` (`backend/src/app.ts`); only versioned assets, icons and public metadata get public cache headers (`web/src/lib/runtime.ts`). A session-dependent response never gets a public or shared cache entry.
 - `getRouter()` (`web/src/router.tsx`) builds a new router and `QueryClient` per invocation; never hoist either to module scope or share a session or query cache across requests.
 - Services return `undefined` (or `false` for a delete) when a row is missing or not owned, and throw only on unexpected failures. Routes answer an expected failure with `status(4xx, { error, message })` declared in `response`, returned or thrown from a helper; nothing checks a thrown status against `response`, so it must carry `{ error, message }`. The global `onError` in `app.ts` passes a thrown 4xx `status()` through, answers validation and parse errors with 400 and any other throw (a thrown 5xx `status()` included) with a 500 whose message, like validation details, is hidden in production. A route never returns a 5xx itself.
 - Hooks wrap every Eden call in `unwrap` (`web/src/lib/api.ts`): it throws the API's `message` and treats missing `data` as an error, so pages render their error state. A mutation declares `meta: { invalidates, successMessage }`; the `MutationCache` in `web/src/router.tsx` invalidates, shows the success toast and toasts every mutation error, so a hook or component never adds its own error toast.
-- Session reads go through Better Auth with `returnHeaders: true` and forward renewed `set-cookie` headers (`modules/auth/middleware.ts`, `web/src/lib/auth-server.ts`); a new session read keeps that forwarding.
+- Session reads go through Better Auth with `returnHeaders: true` and forward renewed `set-cookie` headers (`modules/auth/middleware.ts`, `web/src/lib/api.server.ts`); a new session read keeps that forwarding.
 
 ### Type contracts
 
@@ -67,7 +67,7 @@ Path-scoped rules live in [.github/instructions/react.instructions.md](.github/i
 - Full descriptive names (`event`, `index`, `response`), including callback params; `i`/`j`/`k` only in tight numeric loops.
 - Helpers: inline by default, even if longer; no generic mini helpers (`sum(fn)`, `isDefined`), write the explicit loop with one named line per value. Never export "for later": export only what another file imports, delete code with no caller.
 - More than two parameters, or two or more callbacks: one destructured object typed by a named `type XArgs`, called with named fields (`startRun({ key, amount, onSuccess })`). A positional signature is converted when touched.
-- Biome errors on `any`, `interface` (use `type`), array-index keys and imports across package boundaries: contracts import only `zod`, the web imports only the backend's `App` type (the server-only `routes/api.$.ts` and `lib/auth-server.ts` excepted). Fix the code; a `biome-ignore` carries its reason.
+- Biome errors on `any`, `interface` (use `type`), array-index keys and imports across package boundaries: contracts import only `zod`, the web imports only the backend's `App` type (the server-only `lib/api.server.ts` excepted). Fix the code; a `biome-ignore` carries its reason.
 - Duplicated code is fine, a duplicated rule is not. A constant, limit, value list, label map or parse/format pair lives in one place; extract on the third use or when two places must stay identical. Grep for the existing guard or formatter before writing one.
 
 ## Testing
@@ -93,7 +93,7 @@ The Forge skills read their commands from this section; keep every line accurate
 - Lint: `bun run lint` (Biome 2.6, `biome.json`). Typecheck: `bun run typecheck` (`bun check --no-script`, Bun's TypeScript 7 checker, on harness, contracts, backend, web; under a second). Editors keep the `typescript` package, so a tsconfig must stay valid for both. Added comments: `bun run lint:comments`.
 - Build: `bun run build` (Vite build, then `bun check --no-script` for the web package), needed when `packages/web/**`, `packages/backend/src/**`, `packages/contracts/**`, a `package.json` or `bun.lock` change. `packages/web/Dockerfile` is checked by the `images` CI job (`scripts/smoke-image.sh`), not by this build.
 - Tests: `bun run test` (harness + every package); per package `bun run --cwd packages/backend test` (Bun; database tests need `RUN_DATABASE_TESTS=1` and `DATABASE_URL` set in the shell to a migrated database named exactly `elysium_test`, otherwise `packages/backend/.env` supplies it; `bun run test:integration` does all of it in a throwaway Docker PostgreSQL), `bun run --cwd packages/web test` (Bun, `src/**/*.test.ts`), `bun run test:harness` for `scripts/`.
-- E2E: `e2e/` (Playwright, `chromium` project). Export `E2E_DATABASE_URL` (database `elysium_test` or `elysium_e2e`; `e2e/auth-posts.spec.ts` throws without it), run `DATABASE_URL="$E2E_DATABASE_URL" bun run --cwd packages/backend db:migrate`, `bun run build`, `bunx playwright install chromium`, then `bun run test:e2e`: `playwright.config.ts` starts the built Nitro server on port 3100 against that database. A signed-in user comes from `signIn()` in `e2e/auth-posts.spec.ts`: it signs up through the API, marks the email verified in the database, then signs in; the UI sign-up alone stops at email verification.
+- E2E: `e2e/` (Playwright, `chromium` project). Export `E2E_DATABASE_URL` (database `elysium_test` or `elysium_e2e`; `e2e/auth-posts.spec.ts` throws without it), run `DATABASE_URL="$E2E_DATABASE_URL" bun run --cwd packages/backend db:migrate`, `bun run build`, `bunx playwright install chromium`, then `bun run test:e2e`: `playwright.config.ts` starts the built Bun server on port 3100 against that database. A signed-in user comes from `signIn()` in `e2e/auth-posts.spec.ts`: it signs up through the API, marks the email verified in the database, then signs in; the UI sign-up alone stops at email verification.
 - Locales: none.
 - CI (`.github/workflows/ci.yml`): `lint` (Biome, added comments on PRs, typecheck, harness tests), `audit` (`bun audit --prod --audit-level=high`), `test-backend` (fresh migrations + DB tests), `test-web` (Bun tests + build), `test-e2e`; `images` runs only after all five. Never loosen a check or ignore an advisory to get green.
 - Generated files: `packages/web/src/routeTree.gen.ts` and `packages/backend/drizzle/meta/**`; never edit them by hand.
@@ -120,7 +120,9 @@ Run what the change touches, and report failures as they are. A check counts as 
 
 ## Deployment
 
+- Ship `packages/web/dist/index.mjs` alongside `dist/client/`. Keep server code outside the public file map in `runtime.mjs`. Verify generated HTML against the served bytes and test the isolated bundle without workspace packages.
+
 - Pushes to `main` publish `ghcr.io/<owner>/elysium-web` and `elysium-migrate` (`packages/web/Dockerfile` targets `runtime` and `migrate`) after every CI job and the image smoke test pass (`.github/workflows/docker.yml`). Publishing requires the `PUBLIC_APP_URL` repository variable.
-- The `migrate` image runs `db:migrate`, and the web image ships the same migrations as `bun /app/migrate/migrate.mjs` for platforms with a pre-deploy command; a schema change must work for the currently running web image until the new one rolls out.
+- Both non-root images carry `bun /app/migrate/migrate.mjs`. Run it once per release using the `migrate` image or a web pre-deploy job. Keep schema changes compatible with the running version.
 - No staging or production target is configured in this repo: do not add deploy hooks, credentials or release promotion.
 - The starter is platform-agnostic: it ships a Bun server and Docker images, never one hosting provider's config files, SDKs or env names. Platform-specific setup belongs in the project created from this template.
