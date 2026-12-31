@@ -4,7 +4,6 @@ node_modules
 # output
 out
 dist
-.output
 *.tgz
 
 # code coverage
@@ -35,7 +34,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 
 CLAUDE.local.md
-.nitro/
 .omc/
 test-results/
 playwright-report/

@@ -62,7 +62,7 @@ test('unknown paths retain their response format, so clients can distinguish API
 }) => {
   const api = await request.get('/api/missing-test-route');
   expect(api.status()).toBe(404);
-  expect(await api.text()).not.toContain('<html');
+  expect(await api.text()).toBe('');
   const document = await request.get('/missing-test-route');
   expect(document.status()).toBe(404);
   expect(document.headers()['content-type']).toContain('text/html');
@@ -90,4 +90,22 @@ test('server-rendered forms have distinct social previews before hydration, so c
   } finally {
     await context.close();
   }
+});
+
+test('API preflight and callback reach Elysia, so browser auth keeps the public origin', async ({
+  request,
+  baseURL,
+}) => {
+  const root = await request.get('/api');
+  expect(root.status()).toBe(404);
+  expect(await root.json()).toMatchObject({ message: 'Route not found' });
+  const preflight = await request.fetch('/api/health', {
+    method: 'OPTIONS',
+    headers: { Origin: String(baseURL), 'Access-Control-Request-Method': 'GET' },
+  });
+  expect(preflight.ok()).toBe(true);
+  expect(preflight.headers()['access-control-allow-origin']).toBe(baseURL);
+  const callback = await request.get('/api/auth/callback/google', { maxRedirects: 0 });
+  expect(callback.status()).toBe(302);
+  expect(callback.headers().location).toBe(`${baseURL}/api/auth/error?error=state_not_found`);
 });
