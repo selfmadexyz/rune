@@ -62,7 +62,7 @@ test('unknown paths retain their response format, so clients can distinguish API
 }) => {
   const api = await request.get('/api/missing-test-route');
   expect(api.status()).toBe(404);
-  expect(await api.text()).not.toContain('<html');
+  expect(await api.text()).toBe('');
   const document = await request.get('/missing-test-route');
   expect(document.status()).toBe(404);
   expect(document.headers()['content-type']).toContain('text/html');
