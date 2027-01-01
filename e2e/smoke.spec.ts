@@ -184,3 +184,20 @@ test('pause cancels an outstanding smooth scroll before it can change the layer'
   await expect(page.getByRole('button', { name: 'Intro' })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
+
+test('mobile API code distinguishes keywords and keeps the author and body on one line', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'API', exact: true }).click();
+  const code = page.locator('#story code');
+  await expect(code.locator('mark')).toHaveText('user.id');
+  await expect(code).toContainText('user.id, body');
+  const author = await code.locator('mark').boundingBox();
+  const body = await code.getByText('body', { exact: true }).last().boundingBox();
+  expect(author).not.toBeNull();
+  expect(body).not.toBeNull();
+  expect(body?.y).toBe(author?.y);
+  const variableColor = await code.getByText('user', { exact: true }).evaluate((el) => getComputedStyle(el).color);
+  await expect(code.getByText('async', { exact: true })).not.toHaveCSS('color', variableColor);
+});

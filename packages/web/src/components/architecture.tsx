@@ -6,41 +6,79 @@ import { useEffect, useRef, useState } from 'react';
 import type { mountTrace } from './trace/controller';
 
 const repo = 'https://github.com/selfmadexyz/rune';
+
+function highlightCode(source: string) {
+  return Array.from(source.matchAll(/\w+|\s+|[^\w\s]+/g), ({ 0: text, index }) => {
+    if (/^\s/.test(text)) return text;
+    let kind = 'variable';
+    if (/^(async|await|const|export|return|type|typeof)$/.test(text)) kind = 'keyword';
+    else if (/^[A-Z]/.test(text)) kind = 'type';
+    else if (/^\W/.test(text)) kind = 'punctuation';
+    else if (['(', '<'].includes(source.charAt(index + text.length))) kind = 'call';
+    return (
+      <span className={kind} key={index}>
+        {text}
+      </span>
+    );
+  });
+}
+
+function snippet(source: string, focus: string) {
+  const [before = '', after = ''] = source.split(focus);
+  return (
+    <code>
+      {highlightCode(before)}
+      <mark>{focus}</mark>
+      {highlightCode(after)}
+    </code>
+  );
+}
+
 const layers = [
   {
     name: 'Web',
     title: 'Send a title and body.',
-    highlight: 'post(request)',
     file: 'web/src/hooks/posts.ts',
-    code: `mutationFn: (request: CreatePostRequest) =>
-  unwrap(getClient().api.posts.post(request)),`,
+    code: snippet(
+      `mutationFn: (request: CreatePostRequest) =>
+  unwrap(
+    getClient().api.posts.post(request)),`,
+      'post(request)',
+    ),
   },
   {
     name: 'Contracts',
     title: 'One schema checks both fields.',
-    highlight: 'createPostSchema',
     file: 'contracts/src/posts.ts',
-    code: `export type CreatePostRequest =
+    code: snippet(
+      `export type CreatePostRequest =
   z.infer<typeof createPostSchema>;`,
+      'createPostSchema',
+    ),
   },
   {
     name: 'API',
     title: 'Attach the signed-in author.',
-    highlight: 'user.id',
     file: 'backend/src/modules/posts/index.ts',
-    code: `async ({ body, user }) => {
-  return await postsService.create(user.id, body);
+    code: snippet(
+      `async ({ body, user }) => {
+  return await postsService.create(
+    user.id, body);
 }`,
+      'user.id',
+    ),
   },
   {
     name: 'Database',
     title: 'Save the post as one row.',
-    highlight: 'authorId',
     file: 'backend/src/modules/posts/service.ts',
-    code: `const [post] = await db
+    code: snippet(
+      `const [post] = await db
   .insert(table.postsTable)
   .values({ ...request, authorId })
   .returning(postColumns);`,
+      'authorId',
+    ),
   },
 ] as const;
 
@@ -49,16 +87,9 @@ const technologies = ['', 'React', 'Zod', 'Elysia', 'PostgreSQL'];
 const tags = ['', 'title + body', 'schema ✓', '+ authorId', 'row saved'];
 
 function Snippet({ layer }: { layer: (typeof layers)[number] }) {
-  const [before, after] = layer.code.split(layer.highlight);
   return (
     <>
-      <pre>
-        <code>
-          {before}
-          <mark>{layer.highlight}</mark>
-          {after}
-        </code>
-      </pre>
+      <pre>{layer.code}</pre>
       <a id="source" href={`${repo}/blob/main/packages/${layer.file}`}>
         {layer.file}
       </a>

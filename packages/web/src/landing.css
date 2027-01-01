@@ -252,8 +252,17 @@
   line-height: 1.55;
   margin: 3.5vh 0 2.8vh;
 }
-.rune-trace pre b {
-  font-weight: 400;
+.rune-trace pre .keyword {
+  color: #bc99ff;
+}
+.rune-trace pre .type {
+  color: #d3baff;
+}
+.rune-trace pre .call {
+  color: #a4bbff;
+}
+.rune-trace pre .punctuation {
+  color: #a09cad;
 }
 .rune-trace #source {
   position: relative;
@@ -779,6 +788,7 @@
 .rune-trace #story pre mark {
   background: transparent;
   color: #e3ceff;
+  text-shadow: 0 0 9px #a670ff80;
   border-bottom: 1px solid #c7a2ffb0;
 }
 @media (max-aspect-ratio: 1 / 1) {
