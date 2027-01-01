@@ -80,7 +80,7 @@
 .rune-trace .mono,
 .rune-trace nav button,
 .rune-trace .cue {
-  font: 500 11px / 1.35 var(--mono);
+  font: 500 clamp(11px, 0.84vw, 15px) / 1.35 var(--mono);
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
@@ -123,8 +123,8 @@
 }
 .rune-trace h1 {
   font-size: min(18vw, 29vh);
-  font-weight: 640;
-  letter-spacing: -0.074em;
+  font-weight: 710;
+  letter-spacing: -0.067em;
   line-height: 0.77;
   margin: 0.02em 0 0.17em -0.05em;
 }
@@ -158,7 +158,7 @@
 }
 .rune-trace nav {
   display: flex;
-  width: 66%;
+  width: 70%;
   justify-content: space-between;
   position: relative;
 }
@@ -248,7 +248,7 @@
 .rune-trace pre {
   font: clamp(12px, 1.08vw, 17px) / 1.7 var(--mono);
   color: #e8e4ed;
-  font-size: clamp(13px, 1.05vw, 18px);
+  font-size: clamp(13px, 1.19vw, 20px);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.55;
@@ -267,6 +267,9 @@
   color: #a09cad;
 }
 .rune-trace #source {
+  transition:
+    color 0.18s,
+    border-color 0.18s;
   display: inline-block;
   position: relative;
   font: clamp(11px, 0.95vw, 15px) / 1.5 var(--mono);
@@ -415,10 +418,7 @@
 
 .rune-trace #hero,
 .rune-trace #story {
-  transition:
-    opacity 0.28s,
-    transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
-    filter 0.32s;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: opacity, transform;
   transform: translateY(-50%);
 }
@@ -442,34 +442,11 @@
 .rune-trace #hero[inert],
 .rune-trace #story[inert] {
   opacity: 0;
-  transform: translateY(-58%) scale(1.035);
-  filter: blur(6px);
   pointer-events: none;
 }
-.rune-trace #story:not([inert]) {
-  opacity: 1;
-}
-.rune-trace #story.enter h2,
-.rune-trace #story.enter p,
-.rune-trace #story.enter pre,
-.rune-trace #story.enter a {
-  animation: rune-focus 0.42s cubic-bezier(0.2, 0.78, 0.28, 1) both;
-}
-.rune-trace #story.enter p {
-  animation-delay: 40ms;
-}
-.rune-trace #story.enter pre {
-  animation-delay: 75ms;
-}
-.rune-trace #story.enter a {
-  animation-delay: 115ms;
-}
-@keyframes rune-focus {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-    filter: blur(3px);
-  }
+.rune-trace #story:not([inert]),
+.rune-trace #hero:not([inert]) {
+  opacity: var(--clarity, 1);
 }
 .rune-trace .axis {
   position: absolute;
@@ -501,7 +478,7 @@
   position: absolute;
   top: 50%;
   left: 73%;
-  width: min(43vw, 70vh);
+  width: min(45vw, 78vh);
   height: 57%;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -529,15 +506,6 @@
   bottom: 0;
   transform: rotate(180deg);
 }
-.rune-trace .sight span {
-  text-transform: uppercase;
-  position: absolute;
-  bottom: -24px;
-  right: 0;
-  font: 10px var(--mono);
-  letter-spacing: 0.14em;
-  color: #d0c8e5;
-}
 .rune-trace #main-content.stopped :is(*, #hero),
 .rune-trace #main-content.stopped :is(*, #hero)::after,
 .rune-trace #main-content.stopped :is(*, #hero)::before {
@@ -561,7 +529,7 @@
     display: none;
   }
   .rune-trace #hero {
-    top: 60%;
+    top: 64%;
     left: var(--pad);
   }
   .rune-trace h1 {
@@ -572,17 +540,10 @@
     font-size: clamp(19px, 5.5vw, 32px);
   }
   .rune-trace .sight {
-    left: 50%;
-    top: 25%;
-    width: 81%;
-    height: 23%;
-  }
-  .rune-trace .sight span {
-    font-size: 9px;
-    bottom: -17px;
+    display: none;
   }
   .rune-trace #story {
-    top: 58.5%;
+    top: 64%;
     left: var(--pad);
     max-width: calc(100% - var(--pad) * 2);
     width: 100%;
@@ -592,18 +553,18 @@
     background: linear-gradient(transparent, #09090dd1 20%, #09090d 85%, transparent);
   }
   .rune-trace h2 {
-    font-size: min(14vw, 8svh);
+    font-size: min(16vw, 8.6svh);
   }
   .rune-trace #story p {
     font-size: clamp(14px, 4vw, 23px);
   }
   .rune-trace pre {
-    font-size: clamp(11px, 3.05vw, 16px);
+    font-size: clamp(11px, 3.26vw, 16px);
     line-height: 1.43;
     margin: 2.2svh 0 1.65svh;
   }
   .rune-trace #source {
-    font-size: clamp(10px, 2.8vw, 15px);
+    font-size: clamp(11px, 3vw, 15px);
   }
   .rune-trace footer {
     gap: 1svh;
@@ -617,15 +578,8 @@
   .rune-trace header {
     top: 1.2%;
   }
-  .rune-trace .sight {
-    height: 18%;
-    top: 23%;
-  }
-  .rune-trace .sight span {
-    display: none;
-  }
   .rune-trace #story {
-    top: 54%;
+    top: 62%;
   }
   .rune-trace #story .mono {
     font-size: 9px;
@@ -677,10 +631,12 @@
 }
 
 .rune-trace #main-content .links a:not(.start) {
-  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 40px;
 }
-.rune-trace #source:before,
-.rune-trace #main-content .links a:not(.start):before {
+.rune-trace #source:before {
   content: "";
   position: absolute;
   inset: -13px -4px;
@@ -769,58 +725,6 @@
     opacity: 0;
   }
 }
-.rune-trace #parcel span {
-  position: absolute;
-  top: -63px;
-  left: 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font: 500 11px / 1.2 var(--mono);
-  letter-spacing: 0.07em;
-  padding: 6px 9px;
-  background: #0d0a17ef;
-  color: #f4edff;
-  border: 1px solid #c8a9ff66;
-}
-.rune-trace #parcel span:after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  height: 25px;
-  left: 50%;
-  width: 1px;
-  background: linear-gradient(#ceb6ff55, #ceb6ff);
-}
-.rune-trace #story pre mark {
-  background: transparent;
-  color: #e3ceff;
-  text-shadow: 0 0 9px #a670ff80;
-  border-bottom: 1px solid #c7a2ffb0;
-}
-@media (max-aspect-ratio: 1 / 1) {
-  .rune-trace #parcel span {
-    font-size: 10px;
-    top: 26px;
-    padding: 4px 6px;
-  }
-  .rune-trace #parcel span:after {
-    top: auto;
-    bottom: 100%;
-    height: 15px;
-  }
-  .rune-trace #parcel em {
-    width: 8px;
-    height: 8px;
-    top: -4px;
-    left: -4px;
-  }
-}
-@media (max-height: 700px) {
-  .rune-trace #parcel span {
-    font-size: 9px;
-    padding: 3px 4px;
-  }
-}
 .rune-trace #fields {
   position: absolute;
   left: 73%;
@@ -841,11 +745,80 @@
   line-height: 1;
   text-shadow: 0 1px 3px #09090c;
 }
+.rune-trace #parcel span {
+  --arm: min(9vw, 18vh);
+  --rise: min(11vw, 22vh);
+  position: absolute;
+  white-space: nowrap;
+  font: 500 clamp(11px, 0.94vw, 16px) / 1.2 var(--mono);
+  letter-spacing: 0.025em;
+  top: calc(-1 * var(--rise) - 0.6em);
+  left: var(--arm);
+  padding: 0 0.4em;
+  text-shadow: 0 1px 5px #09090d;
+}
+.rune-trace #parcel span svg {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: var(--arm);
+  height: var(--rise);
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.72;
+  fill: none;
+}
+.rune-trace #parcel:is([data-layer="Web"], [data-layer="Database"]) svg {
+  left: 100%;
+  right: auto;
+  transform: scaleX(-1);
+}
+.rune-trace #parcel[data-layer="Database"] span {
+  --rise: min(7vw, 15vh);
+}
+.rune-trace #parcel[data-layer="Intro"] span {
+  display: none;
+}
+.rune-trace #story pre mark {
+  background: transparent;
+  color: #e3ceff;
+  text-shadow: 0 0 9px #a670ff80;
+  border-bottom: 1px solid #c7a2ffb0;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .rune-trace #parcel span {
+    --arm: min(18vw, 10vh);
+    --rise: min(22vw, 11vh);
+    font-size: clamp(10px, 2.8vw, 15px);
+  }
+  .rune-trace #parcel[data-layer="Database"] span {
+    --rise: min(15vw, 7.2vh);
+  }
+  .rune-trace #parcel em {
+    width: 8px;
+    height: 8px;
+    top: -4px;
+    left: -4px;
+  }
+}
+@media (max-height: 700px) {
+  .rune-trace #parcel span {
+    font-size: 9px;
+    padding: 0 3px;
+  }
+}
+.rune-trace #parcel:is([data-layer="Web"], [data-layer="Database"]) span {
+  right: var(--arm);
+  left: auto;
+}
 .rune-trace #fields span:first-child {
   bottom: 83%;
 }
 .rune-trace #fields span:last-child {
   top: 83%;
+}
+.rune-trace .brand:hover span:after {
+  box-shadow: 0 0 12px var(--l);
 }
 .rune-trace #fields span:after {
   content: "";
@@ -863,9 +836,9 @@
 @media (max-aspect-ratio: 1 / 1) {
   .rune-trace #fields {
     left: 50%;
-    top: 25%;
-    width: min(23.1vh, 51.6vw);
-    height: min(23.1vh, 51.6vw);
+    top: 27.75%;
+    width: min(27.4vh, 62.5vw);
+    height: min(27.4vh, 62.5vw);
   }
   .rune-trace #fields span {
     font-size: 10px;
@@ -985,12 +958,8 @@
   pointer-events: none;
   fill: none;
   stroke: var(--l);
-  opacity: 0.63;
+  opacity: calc(0.79 * var(--clarity, 1));
 }
-.rune-trace #parcel span:empty {
-  display: none;
-}
-
 .rune-trace header:after {
   content: "";
   height: 1px;
@@ -1033,7 +1002,7 @@
 }
 .rune-trace
   [data-paper="true"]
-  :is(#source, pre, .sight, .sight span, #meter small, #fields span, nav button:not([aria-pressed="true"])) {
+  :is(#source, pre, .sight, #meter small, #fields span, nav button:not([aria-pressed="true"])) {
   color: #322b40;
 }
 .rune-trace [data-paper="true"] :is(#source, #motion:before, header) {
@@ -1056,7 +1025,7 @@
 .rune-trace [data-paper="true"] nav button:before {
   box-shadow: 0 0 0 3px #faf6ee;
 }
-.rune-trace [data-paper="true"] :is(#meter, #parcel span) {
+.rune-trace [data-paper="true"] #meter {
   background: #faf6eeed;
   color: #15121b;
 }
@@ -1102,7 +1071,7 @@
   }
   .rune-trace .brand span {
     display: inline;
-    font-size: 23px;
+    font-size: 24px;
   }
   .rune-trace .signature {
     font-size: 11px;
@@ -1133,9 +1102,6 @@
   }
 }
 @media (max-width: 600px) {
-  .rune-trace .links a:not(.start) {
-    font-size: 12px;
-  }
   .rune-trace .links .start {
     gap: 6px;
     padding: 10px;
@@ -1143,9 +1109,6 @@
   .rune-trace .links #motion {
     width: 36px;
     height: 36px;
-  }
-  .rune-trace .theme {
-    width: 26px;
   }
 }
 @media (max-width: 365px) {
@@ -1158,19 +1121,25 @@
 }
 
 .rune-trace [data-paper="true"] #parcel span {
-  top: 40px;
-  border-color: #6325cb55;
+  background: #faf6eef2;
+  color: #261733;
+  text-shadow: 0 0 4px #faf6ee;
 }
-.rune-trace [data-paper="true"] #parcel span:after {
-  top: auto;
-  bottom: 100%;
-  height: 30px;
+.rune-trace [data-paper="true"] #fields:before {
+  content: "";
+  position: absolute;
+  inset: -5% 50%;
+  width: 1px;
+  background: linear-gradient(transparent, #6223d4 10%, #6325cbb0 90%, transparent);
 }
 .rune-trace [data-paper="true"] #fields span {
   background: #faf6eef2;
   padding: 3px 5px;
   right: 104%;
   bottom: 69%;
+}
+.rune-trace [data-paper="true"] #parcel[data-layer="Contracts"] span {
+  --rise: min(8vw, 16vh);
 }
 .rune-trace [data-paper="true"] #fields span:last-child {
   left: 104%;
@@ -1190,5 +1159,67 @@
 @media (max-height: 480px) and (min-aspect-ratio: 1 / 1) {
   .rune-trace .signature {
     display: none;
+  }
+}
+
+.rune-trace .repository:hover {
+  transform: translateY(-2px);
+}
+.rune-trace nav button:hover:before {
+  transform: scale(1.35);
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .rune-trace .cue[data-advance="true"] {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .rune-trace .cue[data-advance="true"]:not(:focus-visible) span {
+    display: none;
+  }
+  .rune-trace #story .mono {
+    gap: 10px;
+  }
+  .rune-trace [data-paper="true"] #fields span {
+    right: 93%;
+    bottom: 64%;
+  }
+  .rune-trace [data-paper="true"] #fields span:last-child {
+    left: 93%;
+  }
+  .rune-trace [data-paper="true"] #parcel[data-layer="Contracts"] span {
+    --rise: min(18vw, 9vh);
+  }
+  .rune-trace .links {
+    gap: clamp(1px, 1vw, 8px);
+  }
+}
+@media (max-height: 700px) and (max-aspect-ratio: 1 / 1) {
+  .rune-trace .cue {
+    min-height: 26px;
+  }
+  .rune-trace #story p {
+    font-size: 14px;
+  }
+  .rune-trace #story .mono {
+    gap: 7px;
+  }
+}
+@media (max-width: 365px) {
+  .rune-trace .links .start {
+    font-size: 12px;
+  }
+  .rune-trace .links {
+    gap: 1px;
+  }
+}
+
+@media (min-aspect-ratio: 1 / 1) and (max-width: 600px) {
+  .rune-trace .sight,
+  .rune-trace #source .directory {
+    display: none;
+  }
+  .rune-trace #story .mono {
+    gap: 5px;
+    letter-spacing: 0.06em;
   }
 }

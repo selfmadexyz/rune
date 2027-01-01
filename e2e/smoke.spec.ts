@@ -216,3 +216,34 @@ test('Rune credits Hexcore and switches to paper without moving the paused trace
   await page.getByRole('button', { name: 'Dark mode' }).click();
   await expect(page.locator('main')).toHaveCSS('color-scheme', 'dark');
 });
+
+test('a scroll stop between layers settles the trace at the selected chapter', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?start=contracts');
+  const chapter = page.getByRole('button', { name: 'Contracts', exact: true });
+  await expect(chapter).toHaveAttribute('aria-pressed', 'true');
+  const progress = () => page.locator('main').evaluate((main) => main.style.getPropertyValue('--depth'));
+  await expect.poll(progress).toBe('50%');
+  for (const stop of [1.32, 1.52, 2.64, 2.48]) {
+    await page.evaluate((position) => {
+      scrollTo({ top: (position * (document.documentElement.scrollHeight - innerHeight)) / 4, behavior: 'instant' });
+    }, stop);
+    await expect.poll(progress).toBe(`${Math.round(stop) * 25}%`);
+    await expect(chapter).toHaveAttribute('aria-pressed', String(Math.round(stop) === 2));
+  }
+});
+
+test('keyboard focus stays on the mobile advance button between layers', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const first = page.getByRole('button', { name: 'First layer' });
+  await first.focus();
+  await page.keyboard.press('Enter');
+  const next = page.getByRole('button', { name: 'Next layer' });
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Contracts' })).toBeVisible();
+  await expect(next).toBeFocused();
+});

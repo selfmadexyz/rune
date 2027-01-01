@@ -53,11 +53,13 @@ function attachGeometry(gl: WebGLRenderingContext, capacity: number) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < dust + capacity; i++) {
+  for (let i = 0; i < dust * 4; i++) data[offset++] = random();
+  for (let i = 0; i < capacity; i++) {
+    // Every prefix of the R2 sequence covers both axes when the adaptive draw count changes.
+    data[offset++] = (0.5 + i * 0.7548776662) % 1;
+    data[offset++] = (0.5 + i * 0.569840291) % 1;
     data[offset++] = random();
-    data[offset++] = random();
-    data[offset++] = random();
-    data[offset++] = i < dust ? random() : 0;
+    data[offset++] = 0;
   }
   // Indices start at the first thread so even the desktop mesh fits in 16 bits.
   const edges = new Uint16Array(2 * lines * segments);

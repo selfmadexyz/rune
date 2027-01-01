@@ -72,33 +72,36 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
       i = Math.min(2, Math.floor(t)),
       u = t - i;
     const mix = u * u * (3 - 2 * u);
-    const X = [-0.51, 0, 0.24, 0.68],
-      Y = [0, paper ? 0.22 : 0, 0, 0.28];
+    const X = [0.54, 0, 0.24, 0.68],
+      Y = [0, paper ? 0.254 : 0, 0, 0.28];
     const px = cx + size * 0.5 * ((X[i] ?? 0) + ((X[i + 1] ?? 0) - (X[i] ?? 0)) * mix);
     const py = cy - size * 0.5 * ((Y[i] ?? 0) + ((Y[i + 1] ?? 0) - (Y[i] ?? 0)) * mix + Math.sin(u * Math.PI) * 0.21);
-    const enter = clamp((p - 0.45) / 0.55);
-    const sx = cx - size * 0.496,
+    const enter = clamp(p);
+    const sx = cx - size * 0.552,
       sy = glyphY;
     parcel.style.transform = `translate3d(${sx + (px - sx) * enter}px,${sy + (py - sy) * enter}px,0)`;
-    parcel.style.opacity = String(1 - clamp(p * 4) + clamp((p - 0.42) * 6));
+    parcel.style.opacity = String(1 - Math.sin(Math.PI * enter) * 0.32);
 
     const nearest = Math.round(p);
-    label.style.opacity = String(clamp(1.6 - 3 * Math.abs(p - nearest), 0.55, 1));
+    label.style.opacity = String(clamp(1.45 - 4.8 * Math.abs(p - nearest)));
   }
   function go(index: number) {
     stopTour();
     scrollTo({ top: (lengthPx() * index) / 4, behavior: stopped ? 'instant' : 'smooth' });
   }
-  let lastRange = 0;
+  let lastRange = 0,
+    settleAt = 0;
   function readScroll() {
     if (lastRange && lastRange !== lengthPx()) return;
+    settleAt = performance.now() + 130;
     target = clamp((4 * scrollY) / Math.max(1, lengthPx()), 0, 4);
     requestFrame();
   }
 
   function ui() {
     trace();
-    const next = Math.round(position);
+    const nearest = Math.round(position);
+    const next = current < 0 || Math.abs(position - nearest) < 0.3 ? nearest : current;
     if (current !== next) {
       current = next;
       setStep(next);
@@ -106,6 +109,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
     const k = Math.min(3, Math.floor(position));
     const left = progress[k] ?? 0;
     nav.style.setProperty('--pct', `${left + ((progress[k + 1] ?? left) - left) * (position - k)}px`);
+    main.style.setProperty('--clarity', String(clamp(1.42 - 4 * Math.abs(position - nearest), 0.12, 1)));
     main.style.setProperty('--depth', `${position * 25}%`);
   }
   const surface = $('.surface');
@@ -321,6 +325,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
     const dt = Math.min(0.09, (now - last) / 1000);
     last = now;
     if (!stopped) clock += dt;
+    if (stopped || now >= settleAt) target = Math.round(target);
     position = stopped ? Math.round(target) : position + (target - position) * (1 - Math.exp(-dt * 17));
     if (!stopped && Math.abs(position - target) < 0.0008) position = target;
     if (position !== shown) {
@@ -459,7 +464,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
   palette();
   mode(stopped);
   resize();
-  position = target;
+  position = Math.round(target);
   ui();
   document.fonts.ready.then(() => {
     if (!signal.aborted) resize();

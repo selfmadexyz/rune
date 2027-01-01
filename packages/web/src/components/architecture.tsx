@@ -1,5 +1,5 @@
 import { Button } from '@frontend/components/ui/button';
-import { Moon02Icon, Sun01Icon } from '@hugeicons/core-free-icons';
+import { GithubIcon, Moon02Icon, Sun01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -87,11 +87,13 @@ const technologies = ['', 'React', 'Zod', 'Elysia', 'PostgreSQL'];
 const tags = ['', 'title + body', 'schema ✓', '+ authorId', 'row saved'];
 
 function Snippet({ layer }: { layer: (typeof layers)[number] }) {
+  const split = layer.file.lastIndexOf('/', layer.file.lastIndexOf('/') - 1) + 1;
   return (
     <>
       <pre>{layer.code}</pre>
-      <a id="source" href={`${repo}/blob/main/packages/${layer.file}`}>
-        {layer.file}
+      <a id="source" aria-label={layer.file} href={`${repo}/blob/main/packages/${layer.file}`}>
+        <span className="directory">{layer.file.slice(0, split)}</span>
+        {layer.file.slice(split)}
       </a>
     </>
   );
@@ -120,11 +122,7 @@ function Signal() {
     observer.observe(root);
     observer.observe(target);
     observer.observe(source);
-    source.addEventListener('animationend', connect);
-    return () => {
-      observer.disconnect();
-      source.removeEventListener('animationend', connect);
-    };
+    return () => observer.disconnect();
   }, []);
   return (
     <svg className="signal" aria-hidden="true">
@@ -142,9 +140,11 @@ function Story({ step }: { step: number }) {
         <h1>rune</h1>
         <p>React and Elysia on Bun.</p>
       </section>
-      <section id="story" className="enter" inert={step === 0} aria-live="polite">
+      <section id="story" inert={step === 0} aria-live="polite">
         <div key={layer.name}>
-          <div className="mono">Creating a post / 0{step || 1} of 04</div>
+          <div className="mono">
+            Creating a post <span>/</span> {technologies[step]}
+          </div>
           <h2>{layer.name}</h2>
           <p>{layer.title}</p>
           <Snippet layer={layer} />
@@ -154,9 +154,14 @@ function Story({ step }: { step: number }) {
         <span>title</span>
         <span>body</span>
       </div>
-      <div id="parcel" aria-hidden="true">
+      <div id="parcel" data-layer={step ? layer.name : 'Intro'} aria-hidden="true">
         <em />
-        <span>{tags[step]}</span>
+        <span>
+          <svg viewBox="0 0 100 80" preserveAspectRatio="none">
+            <path vectorEffect="non-scaling-stroke" d="M0 80 66 1H100" />
+          </svg>
+          {tags[step]}
+        </span>
       </div>
       <div className="axis" aria-hidden="true">
         <div className="bead" />
@@ -166,9 +171,6 @@ function Story({ step }: { step: number }) {
         <i />
         <i />
         <i />
-        <span>
-          0{step} / {technologies[step]}
-        </span>
       </div>
     </>
   );
@@ -214,7 +216,9 @@ function Resources({
         <i />
         <i />
       </button>
-      <a href={repo}>GitHub</a>
+      <a href={repo} aria-label="GitHub" className="repository">
+        <HugeiconsIcon icon={GithubIcon} size={19} />
+      </a>
     </div>
   );
 }
@@ -291,7 +295,13 @@ export function TraceLanding() {
         <Story step={step} />
         {step > 0 ? <Signal key={step} /> : null}
         <footer>
-          <button type="button" className="cue" onClick={() => controller.current?.advance()}>
+          <button
+            type="button"
+            className="cue"
+            data-advance={cue === 'Next layer'}
+            aria-label={cue}
+            onClick={() => controller.current?.advance()}
+          >
             <svg
               aria-hidden="true"
               width="14"
