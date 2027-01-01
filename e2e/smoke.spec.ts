@@ -201,3 +201,18 @@ test('mobile API code distinguishes keywords and keeps the author and body on on
   const variableColor = await code.getByText('user', { exact: true }).evaluate((el) => getComputedStyle(el).color);
   await expect(code.getByText('async', { exact: true })).not.toHaveCSS('color', variableColor);
 });
+
+test('Rune credits Hexcore and switches to paper without moving the paused trace', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?start=contracts');
+  await expect(page.getByText('by hexcore', { exact: true })).toBeVisible();
+  const contracts = page.getByRole('button', { name: 'Contracts', exact: true });
+  await expect(contracts).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.locator('main')).toHaveCSS('color-scheme', 'light');
+  await expect(contracts).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('main')).toHaveCSS('color-scheme', 'dark');
+});

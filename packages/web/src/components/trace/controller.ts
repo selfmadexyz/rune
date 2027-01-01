@@ -1,4 +1,4 @@
-import { draw2D } from './fallback';
+import { draw2D, traceLayout } from './fallback';
 import { dust, lines, prepare, segments } from './gpu';
 
 type TraceOptions = {
@@ -66,26 +66,21 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
     window.addEventListener(type, interrupt, { passive: true, signal });
   function trace() {
     fields.style.opacity = String(clamp(1.6 - 3.8 * Math.abs(position - 2)));
-    const p = position,
-      portrait = innerWidth <= innerHeight;
-    const w = innerWidth,
-      h = innerHeight;
-    const size = portrait ? Math.min(0.231 * h, 0.516 * w) : Math.min(0.57 * h, 0.29 * w);
+    const p = position;
+    const { size, cx, cy, glyphY } = traceLayout(innerWidth, innerHeight);
     const t = clamp(p - 1, 0, 3),
       i = Math.min(2, Math.floor(t)),
       u = t - i;
     const mix = u * u * (3 - 2 * u);
     const X = [-0.51, 0, 0.24, 0.68],
-      Y = [0, 0, 0, 0.28];
-    const px = w * (portrait ? 0.5 : 0.73) + size * 0.5 * ((X[i] ?? 0) + ((X[i + 1] ?? 0) - (X[i] ?? 0)) * mix);
-    const py =
-      h * (portrait ? 0.25 : 0.5) -
-      size * 0.5 * ((Y[i] ?? 0) + ((Y[i + 1] ?? 0) - (Y[i] ?? 0)) * mix + Math.sin(u * Math.PI) * 0.21);
+      Y = [0, paper ? 0.22 : 0, 0, 0.28];
+    const px = cx + size * 0.5 * ((X[i] ?? 0) + ((X[i + 1] ?? 0) - (X[i] ?? 0)) * mix);
+    const py = cy - size * 0.5 * ((Y[i] ?? 0) + ((Y[i + 1] ?? 0) - (Y[i] ?? 0)) * mix + Math.sin(u * Math.PI) * 0.21);
     const enter = clamp((p - 0.45) / 0.55);
-    const sx = w * (portrait ? 0.73 : 0.66),
-      sy = h * 0.53;
+    const sx = cx - size * 0.496,
+      sy = glyphY;
     parcel.style.transform = `translate3d(${sx + (px - sx) * enter}px,${sy + (py - sy) * enter}px,0)`;
-    parcel.style.opacity = String(clamp((p - 0.42) * 6));
+    parcel.style.opacity = String(1 - clamp(p * 4) + clamp((p - 0.42) * 6));
 
     const nearest = Math.round(p);
     label.style.opacity = String(clamp(1.6 - 3 * Math.abs(p - nearest), 0.55, 1));
@@ -133,6 +128,21 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
   }
   const { software = false, capacity = 0, maxBuffer = 4096, attrib = 0 } = gpu ?? {};
 
+  let paper = false;
+  function palette() {
+    paper = main.dataset.paper === 'true';
+    if (gl && gpu) {
+      gl.blendFuncSeparate(
+        gl.SRC_ALPHA,
+        paper ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE,
+        gl.ONE,
+        paper ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE,
+      );
+      gl.uniform1f(gpu.uniforms.paper, Number(paper));
+    }
+    shown = -1;
+    requestFrame();
+  }
   let dots = 0;
   let x = 0,
     y = 0,
@@ -155,7 +165,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
     !gl || software ? 0 : phone() ? 2 : innerWidth * innerHeight * devicePixelRatio ** 2 > 3700000 ? 3 : 2;
   let level = maxTier() ? 1 : 0,
     sizeDirty = true,
-    activeUntil = 0,
+    activeUntil = performance.now() + 2400,
     deadline = 0,
     pace = 0;
   let probeUntil = gl && !software && !phone() && !stopped ? performance.now() + 4600 : 0;
@@ -355,7 +365,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
   function drawLayer(stage: number, distance: number) {
     layers++;
     if (!gl || !gpu) {
-      if (ctx) draw2D({ ctx, stage, d: distance, clock, ratio });
+      if (ctx) draw2D({ ctx, stage, d: distance, clock, ratio, paper });
       return;
     }
     gl.uniform1f(gpu.uniforms.stage, stage);
@@ -444,6 +454,9 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
   );
   if (scrollY === 0 && new URLSearchParams(location.search).get('start') === 'contracts')
     scrollTo({ top: lengthPx() / 2, behavior: 'instant' });
+  const theme = new MutationObserver(palette);
+  theme.observe(main, { attributes: true, attributeFilter: ['data-paper'] });
+  palette();
   mode(stopped);
   resize();
   position = target;
@@ -460,6 +473,7 @@ export function mountTrace({ main, setStep, setPlaying, setPaused }: TraceOption
       else go((current + 1) % 5);
     },
     dispose() {
+      theme.disconnect();
       events.abort();
       cancelAnimationFrame(raf);
       cancelAnimationFrame(tour);

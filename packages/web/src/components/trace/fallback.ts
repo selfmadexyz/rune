@@ -1,7 +1,15 @@
-type DrawArgs = { ctx: CanvasRenderingContext2D; stage: number; d: number; clock: number; ratio: number };
+type DrawArgs = {
+  paper: boolean;
+  ctx: CanvasRenderingContext2D;
+  stage: number;
+  d: number;
+  clock: number;
+  ratio: number;
+};
 type PointArgs = { stage: number; q: number; u: number; size: number; clock: number };
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-function wireColor(stage: number, v: number) {
+function wireColor(stage: number, v: number, paper: boolean) {
+  if (paper) return Math.abs(stage - 2) < 0.5 && Math.floor(v * 4) !== 2 ? '#211e3440' : '#5822b388';
   if (stage > 3.6 && Math.floor(v * 4) !== 2) return '#c9b0ff30';
   if (stage > 2.6 && stage < 3.6 && v > 0.8) return '#ffffff99';
   return '#c9b0ff88';
@@ -41,38 +49,57 @@ function layerPoint({ stage, q, u, size, clock }: PointArgs) {
   const dy = -0.5 * size * (wave + (gate - wave) * a + (fork - gate) * b + (archive - fork) * c);
   return { dx, dy };
 }
-export function draw2D({ ctx, stage, d, clock, ratio }: DrawArgs) {
+function glyph(u: number, v: number, clock: number) {
+  const w = v < 0.67 ? v / 0.67 : (v - 0.67) / 0.33;
+  const fold = Math.sin(u * 12 + w * 3 + clock * 0.544) * Math.sin(Math.PI * w);
+  if (v >= 0.67) return { dx: -0.8 + 1.3 * u + 0.57 * w, dy: 0.08 + 0.9 * u - 0.16 * fold };
+  const bend = clamp((u - 0.34) / 0.36) * Math.PI;
+  const radius = 0.49 - 0.29 * w + 0.086 * fold;
+  if (u < 0.1) {
+    const top = 0.49 + radius + 0.1 * fold + 0.04 * Math.sin(10 * u + clock * 0.34);
+    return { dx: -0.8 + (0.055 * fold + 0.18 * w) * (1 - 10 * u), dy: -0.09 - (top - 0.09) * 10 * u };
+  }
+  return {
+    dx: 0.34 + radius * Math.sin(bend) + Math.min(u - 0.34, 0) * 4.75 - Math.max(u - 0.7, 0) * 3.8,
+    dy: -0.49 - radius * Math.cos(bend) - 0.1 * fold - 0.04 * Math.sin(10 * u + clock * 0.34),
+  };
+}
+export function traceLayout(w: number, h: number) {
+  const portrait = w <= h;
+  return {
+    size: portrait ? Math.min(0.231 * h, 0.516 * w) : Math.min(0.57 * h, 0.29 * w),
+    cx: w * (portrait ? 0.5 : 0.73),
+    cy: h * (portrait ? 0.25 : 0.5),
+    glyphY: h * (portrait ? 0.28 : 0.5),
+  };
+}
+export function draw2D({ ctx, stage, d, clock, ratio, paper }: DrawArgs) {
   const canvas = ctx.canvas;
-  const w = canvas.width,
-    h = canvas.height,
-    portrait = w <= h;
-  const size = portrait ? Math.min(0.231 * h, 0.516 * w) : Math.min(0.57 * h, 0.29 * w);
+  const { size, cx, cy, glyphY } = traceLayout(canvas.width, canvas.height);
   const scale = 1 / Math.max(0.26, 1 + d * 1.35);
   ctx.globalAlpha = Math.max(0, 1 - Math.abs(d) * 1.13);
-  ctx.strokeStyle = '#c9b0ff77';
+
   ctx.lineWidth = 0.85 * ratio;
-  const layerCenterX = portrait ? w * 0.5 : w * 0.73,
-    layerCenterY = portrait ? h * 0.25 : h * 0.5;
+  const layerCenterY = stage === 0 ? glyphY : cy;
+  const weight = paper ? clamp(1 - Math.abs(stage - 2)) : 0;
   for (let j = 0; j < 48; j++) {
     const q = (j + 0.5) / 48 - 0.5;
-    ctx.strokeStyle = wireColor(stage, q + 0.5);
+    ctx.strokeStyle = wireColor(stage, q + 0.5, paper);
     ctx.beginPath();
     for (let k = 0; k <= 144; k++) {
-      const u = k / 144,
-        angle = u * Math.PI * 2;
-      const r = 1 + 0.39 * q + 0.14 * Math.sin(3 * angle + 5 * q + clock * 0.33) + 0.09 * Math.cos(5 * angle - 7 * q);
-      let dx = Math.cos(angle) * r * w * (portrait ? 0.76 : 0.59),
-        dy = Math.sin(angle) * r * h * 0.337;
-      let cx = 0.5 * w,
-        cy = 0.48 * h;
-      if (stage) {
-        cx = layerCenterX;
-        cy = layerCenterY;
+      const u = k / 144;
+      let dx: number, dy: number;
+      if (stage === 0) {
+        const point = glyph(u, q + 0.5, clock);
+        dx = point.dx * size * 0.62;
+        dy = point.dy * size * 0.57;
+      } else {
         const point = layerPoint({ stage, q, u, size, clock });
-        dx = point.dx;
-        dy = point.dy;
+        const row = ((j % 12) + 0.5) / 6 - 1;
+        dx = point.dx * (1 - weight) + weight * size * 0.37 * (u * 2 - 1 + row);
+        dy = point.dy * (1 - weight) - weight * size * ((Math.floor(j / 12) - 1.5) * 0.22 + 0.08 * (u * 2 - 1 - row));
       }
-      ctx.lineTo(cx + dx * scale, cy + dy * scale);
+      ctx.lineTo(cx + dx * scale, layerCenterY + dy * scale);
     }
     ctx.stroke();
   }

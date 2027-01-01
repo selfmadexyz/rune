@@ -22,6 +22,7 @@ export function prepare(gl: WebGLRenderingContext) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) ?? 'Link failed');
   gl.useProgram.call(gl, program);
   const uniforms = {
+    paper: gl.getUniformLocation(program, 'paper'),
     density: gl.getUniformLocation(program, 'density'),
     time: gl.getUniformLocation(program, 'time'),
     mouse: gl.getUniformLocation(program, 'mouse'),
@@ -42,7 +43,6 @@ export function prepare(gl: WebGLRenderingContext) {
   gl.enableVertexAttribArray(attrib);
   gl.vertexAttribPointer(attrib, 4, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND);
-  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
   return { uniforms, attrib, capacity, maxBuffer, software };
 }
 function attachGeometry(gl: WebGLRenderingContext, capacity: number) {

@@ -1,7 +1,7 @@
 precision highp float;
 attribute vec4 a;
 uniform vec2 mouse,hit;
-uniform float density,time,aspect,px,stage,dist,power,age;
+uniform float paper,density,time,aspect,px,stage,dist,power,age;
 varying vec4 light;
 varying float point;
 const float tau=6.2831853;
@@ -25,21 +25,40 @@ void main(){
    depth=.24-z*.35;
    haze=sin(z*3.14159)*(.12+.42*a.w);
    focal=.6+1.3*z;
+   if(!portrait && paper<.5 && h>.28){
+     plane.x=2.1*u-1.05;
+     plane.y=sign(v-.5)*(.955+.042*sin(11.*u+t+v)+.10*(fract(v*2.)-.5));
+     depth=0.;
+     haze=.6;
+     focal=.8;
+   }
  }else if(stage==0.){
-   float theta=tau*u;
-   float strip=v*2.-1.;
-   float flow=theta+t*.09+.026*sin(t*.71);
-   vec2 r=vec2(cos(theta),sin(theta));
-   float swell=.105*sin(flow*3.+strip*2.+t)+.08*cos(5.*theta-strip*1.6-t);
-   float radius=1.+.21*strip+swell;
-   plane=r*vec2(1.13,.675)*radius;
-   plane.y+=.135*sin(3.*theta+t+strip*1.9)+.074*sin(8.*theta-strip*2.9-t);
-   if(portrait)plane*=vec2(1.32,.93);
-   depth=.115*strip+.105*sin(2.*theta+strip*1.9);
-   if(!thread)plane+=r*(h-.55)*(.015+.34*spark*spark);
-   plane=turn(-.24*near)*plane;
-   center.y=.038;
-   accent=.5+.5*cos(3.*theta+1.9*strip-2.6*t);
+   float w=v<.67?v/.67:(v-.67)/.33;
+   float fold=sin(u*12.+w*3.+t*1.6);
+   float lift=sin(3.14159*w);
+   if(v<.67){
+     float bend=clamp((u-.34)/.36,0.,1.)*3.14159;
+     float radius=.49-.29*w+.086*lift*fold;
+     plane=vec2(.34+radius*sin(bend),.49+radius*cos(bend));
+     plane.x+=min(u-.34,0.)*4.75-max(u-.70,0.)*3.8;
+     plane.y+=.10*fold*lift+.04*sin(10.*u+t);
+     if(u<.10){
+       plane.x=-.8+(.055*fold+.18*w)*(1.-10.*u);
+       plane.y=mix(.09,plane.y,10.*u);
+     }
+   }else{
+     plane=vec2(-.8+1.30*u+.57*w,-.08-.90*u+.16*fold*lift);
+   }
+   depth=.046*lift*cos(12.*u+t+w*4.);
+   float fray=(1.-smoothstep(.0,.125,u))+.2;
+   if(!thread)plane+=vec2(cos(37.*h),sin(51.*h))*(.004+.12*spark*spark*fray+.35*near);
+   accent=.48+.51*sin(8.*u+4.*w-1.6*t);
+   gleam=(thread?.87:.42)*(.55+.55*abs(fold))*(portrait?.72:1.55);
+   gleam*=1.+.62*smoothstep(.64,.74,v);
+   plane=turn(-.21*near)*plane;
+   float size=portrait?min(.231,aspect*.516):min(.57,aspect*.29);
+   plane*=vec2(1.24*size/aspect,1.14*size);
+   center=portrait?vec2(0.,.44):vec2(.46,0.);
  }else{
    float x=2.*u-1.,lane=step(.5,v)*2.-1.,f=fract(v*2.)*2.-1.;
    float verify=smoothstep(1.,2.,stage),joinAuthor=smoothstep(2.,3.,stage);
@@ -63,33 +82,42 @@ void main(){
      float q=fract(v*2.);
      vec2 gate;
      float z,ink,glint;
-     if(q<.40){
-       float band=q*2.5;
-       float cell=floor(band*5.);
-       float edge=fract(band*5.);
-       float radius=.65+.091*cell+.055*edge;
-       float side=abs(2.*u-1.);
-
-       float xx=clamp(x*1.42,-1.,1.);
-       float yy=1.-.48*min(1.,side*1.42)-.52*max(0.,(side-.704225)*3.381);
-       float bevel=cell-2.;
-       float shift=.092*bevel+.031*sin(1.8*t+cell*.76);
-       gate=vec2(xx*.53*radius+shift,lane*yy*.87*radius+.024*bevel);
-       z=.06*bevel-.035*xx;
-       ink=.62+.40*cos(cell*1.4+1.6*t+xx);
-       glint=(thread?2.45:.49)+.79*step(.81,edge);
-       glint*=.83+.24*sin(t*2.+3.*xx+cell);
+     if(paper>.5){
+       float sheet=3.-shelf;
+       float active=1.-step(.5,abs(sheet-1.));
+       float warp=sin(4.*x+row*2.+t)*cos(row*2.-t);
+       gate=vec2(.74*(x+row),.22*(3.-2.*sheet)+.16*(x-row)+.055*warp*(1.-active));
+       if(thread && active>.5){
+         float angle=floor(u*6.)*tau/6.;
+         vec2 corner=mix(vec2(cos(angle),sin(angle)),vec2(cos(angle+tau/6.),sin(angle+tau/6.)),fract(u*6.));
+         gate=vec2(0.,.22)+corner*vec2(1.09,.255)*(.3+.70*fract(v*4.));
+       }
+       z=0.;
+       ink=active;
+       glint=(thread?.92:.72)*(1.+1.48*active+.66*step(.96,max(abs(x),abs(row))));
+     }else if(q<.36){
+       float band=q/.36*6.;
+       float cell=min(5.,floor(band));
+       float edge=fract(band);
+       float radius=.98-.087*cell+.023*edge;
+       float side=abs(x);
+       float xx=clamp(x*1.5,-1.,1.);
+       float yy=1.-.5*abs(xx)-1.5*max(0.,side-.666667);
+       float shift=.147*(cell-2.5)+.018*sin(1.8*t+cell*.76);
+       gate=vec2(xx*.55*radius+shift,lane*yy*radius);
+       z=.018*(cell-2.5);
+       ink=.49+.46*cos(cell*.8+1.6*t+xx);
+       glint=(thread?2.05:.39)+.60*step(.88,edge);
      }else{
-       float r=(q-.4)/.6*2.-1.;
-       float lock=smoothstep(-.58,.22,x);
+       float r=(q-.36)/.32-1.;
+       float lock=smoothstep(-.7,.12,x);
        float curl=sin(5.*x+1.4*r-1.8*t+lane*.61);
-       float neck=.56+.44*smoothstep(.04,.58,abs(x));
-       float track=mix(r,floor(r*4.+.5)/4.,.78*lock);
-       gate=vec2(x*1.38,neck*(lane*(.24+.055*x)+track*.135)+(1.-lock)*(.118*curl+.047*r));
-       if(!thread)gate.x=mix(gate.x,floor(gate.x*16.+.5)/16.,lock*.64);
+       float neck=.10+.90*smoothstep(.03,.78,abs(x));
+       gate=vec2(x*1.55,neck*(lane*(.37-.23*lock)+r*mix(.18,.014,lock)+(1.-lock)*.13*curl));
+       if(!thread)gate.x=mix(gate.x,floor(gate.x*16.+.5)/16.,lock*.93);
        z=.044*r*(1.-lock);
-       ink=.84-.43*lock+.15*curl;
-       glint=(.28+.51*smoothstep(.22,.82,abs(x)))*(thread?1.7:1.);
+       ink=.91-.24*lock+.15*curl;
+       glint=(.12+.40*smoothstep(.08,.82,abs(x)))*(thread?1.4:1.-.73*lock);
      }
      plane=mix(plane,gate,verify);
      depth=mix(depth,z,verify);
@@ -161,11 +189,8 @@ void main(){
  ring=exp(-front*front*85.-age*2.3);
  screen+=((rel*1.1+vec2(-rel.y,rel.x)*.34)*focus+normalize(ripple+vec2(.0001))*.13*ring)/ax;
  }
- float guard=1.-smoothstep(.72,.975,abs(screen.y));
- if(stage==0.){
-   vec2 zone=vec2(screen.x,screen.y-.04)/(portrait?vec2(.87,.285):vec2(.48,.385));
-   guard*=mix(.045,1.,smoothstep(.91,1.33,length(zone)));
- }else if(!dust){
+ float guard=dust?1.:1.-smoothstep(.72,.975,abs(screen.y));
+ if(!dust){
    guard*=portrait?smoothstep(.12,.29,screen.y):smoothstep(-.085,.15,screen.x);
  }
  haze*=mix(guard,.42,smoothstep(.3,.72,abs(d)));
@@ -176,7 +201,7 @@ void main(){
  if(thread)strength=(.105+.055*accent)*(1.+.65*smoothstep(1.,2.36,density));
  if(dust)strength=.58;
  if(stage>0.&&!thread)strength*=portrait?.48:.64;
- if(stage>0.){
+ if(!dust){
    strength*=gleam;
    tint=mix(tint,vec3(.98,.98,1.),whiteStrand);
    if(thread)strength*=1.68;
@@ -201,6 +226,10 @@ void main(){
    grain*=scale;
  }
  gl_PointSize=clamp(grain,1.,10.);
+ if(paper>.5){
+   tint=mix(vec3(.065,.055,.10),vec3(.31,.015,.71),tintBand);
+   strength*=dust?.20:1.32;
+ }
  light=vec4(tint,strength*haze);
  point=thread?0.:1.;
 }

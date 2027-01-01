@@ -97,6 +97,42 @@ function Snippet({ layer }: { layer: (typeof layers)[number] }) {
   );
 }
 
+function Signal() {
+  const path = useRef<SVGPathElement>(null);
+  useEffect(() => {
+    const line = path.current;
+    const root = line?.closest('main');
+    const source = root?.querySelector('#source');
+    const target = root?.querySelector('nav [aria-pressed="true"]');
+    if (!line || !root || !source || !target) return;
+    function connect() {
+      if (!line || !source || !target) return;
+      const from = source.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      const x = from.right,
+        y = from.bottom - 0.5;
+      const end = to.right - (target.matches(':last-child') ? 3.5 : to.width / 2);
+      const bottom = to.top + 6;
+      const bend = Math.min(42, (bottom - y) / 3, (end - x) / 3);
+      line.setAttribute('d', bend < 10 ? '' : `M${x} ${y}l${bend} ${bend}H${end - bend}l${bend} ${bend}V${bottom}`);
+    }
+    const observer = new ResizeObserver(connect);
+    observer.observe(root);
+    observer.observe(target);
+    observer.observe(source);
+    source.addEventListener('animationend', connect);
+    return () => {
+      observer.disconnect();
+      source.removeEventListener('animationend', connect);
+    };
+  }, []);
+  return (
+    <svg className="signal" aria-hidden="true">
+      <path ref={path} />
+    </svg>
+  );
+}
+
 function Story({ step }: { step: number }) {
   const layer = layers[step - 1] ?? layers[0];
   return (
@@ -138,8 +174,17 @@ function Story({ step }: { step: number }) {
   );
 }
 
-function Resources({ paused, onPause }: { paused: boolean; onPause: () => void }) {
-  const [light, setLight] = useState(false);
+function Resources({
+  paused,
+  onPause,
+  light,
+  onTheme,
+}: {
+  paused: boolean;
+  onPause: () => void;
+  light: boolean;
+  onTheme: () => void;
+}) {
   return (
     <div className="links">
       <Button className="start" render={<Link to="/get-started" />} nativeButton={false}>
@@ -156,13 +201,7 @@ function Resources({ paused, onPause }: { paused: boolean; onPause: () => void }
           <path d="M2 12 12 2M2 2H12V12" />
         </svg>
       </Button>
-      <button
-        type="button"
-        className="theme"
-        aria-label={light ? 'Dark mode' : 'Light mode'}
-        data-light={light}
-        onClick={() => setLight(!light)}
-      >
+      <button type="button" className="theme" aria-label={light ? 'Dark mode' : 'Light mode'} onClick={onTheme}>
         <HugeiconsIcon icon={light ? Moon02Icon : Sun01Icon} size={18} />
       </button>
       <button
@@ -181,6 +220,7 @@ function Resources({ paused, onPause }: { paused: boolean; onPause: () => void }
 }
 
 export function TraceLanding() {
+  const [light, setLight] = useState(false);
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -215,11 +255,16 @@ export function TraceLanding() {
           : 'Follow a post';
   return (
     <div className="rune-trace">
-      <main id="main-content" ref={root} className={paused ? 'stopped' : ''}>
+      <main data-paper={light} id="main-content" ref={root} className={paused ? 'stopped' : ''}>
         <div className="surface" aria-hidden="true" />
         <div className="grain" />
         <header>
-          <Resources paused={paused} onPause={() => controller.current?.toggle()} />
+          <Resources
+            light={light}
+            onTheme={() => setLight(!light)}
+            paused={paused}
+            onPause={() => controller.current?.toggle()}
+          />
           <button type="button" className="brand" aria-label="Rune home" onClick={() => controller.current?.go(0)}>
             <svg viewBox="-160 -153 320 306" fill="none" aria-hidden="true">
               <g stroke="currentColor" strokeWidth="6.4">
@@ -228,14 +273,23 @@ export function TraceLanding() {
               </g>
               <rect x="-146" y="-12" width="24" height="24" fill="#CAB2FF" />
             </svg>
-            <span className="mono">Rune</span>
+            <span>rune</span>
           </button>
+          <span className="signature">
+            by{' '}
+            <svg aria-hidden="true" viewBox="0 0 32 30" fill="none" stroke="currentColor">
+              <path d="M1 1v28M31 1v28M4 1v5q0 7 7 7h2M28 29v-5q0-7-7-7h-2M4 29v-5l7-7h2M28 1v5l-7 7h-2" />
+              <rect x="14" y="13" width="4" height="4" fill="currentColor" stroke="none" />
+            </svg>
+            hexcore
+          </span>
           <span id="meter" aria-live="off" hidden>
             <b />
             <small />
           </span>
         </header>
         <Story step={step} />
+        {step > 0 ? <Signal key={step} /> : null}
         <footer>
           <button type="button" className="cue" onClick={() => controller.current?.advance()}>
             <svg
