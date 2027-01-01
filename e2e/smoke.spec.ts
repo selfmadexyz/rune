@@ -134,3 +134,53 @@ test('the landing follows a private post across layers and themes', async ({ pag
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+test('the post tour stops on demand and releases the landing when leaving for setup', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Follow a post' }).click({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Stop tour' }).click();
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
+  await page.getByRole('button', { name: 'Contracts', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Contracts' })).toBeVisible();
+  await page.getByRole('button', { name: 'Get Started' }).click();
+  await expect(page).toHaveURL(/\/get-started$/);
+  await expect(page.getByRole('button', { name: 'Play motion' })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Contracts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+});
+
+test('rotating a phone preserves the selected post layer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const contracts = page.getByRole('button', { name: 'Contracts', exact: true });
+  await contracts.click();
+  await expect(contracts).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY / innerHeight)), { timeout: 3000 }).toBe(2);
+  await expect(contracts).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('pause cancels an outstanding smooth scroll before it can change the layer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const destination = page.getByRole('button', { name: 'Database', exact: true });
+  const pause = page.getByRole('button', { name: 'Pause motion' });
+  await expect(destination).toBeVisible();
+  await destination.evaluate(
+    (button, pauseControl) => {
+      if (button instanceof HTMLElement) button.click();
+      if (pauseControl instanceof HTMLElement) pauseControl.click();
+    },
+    await pause.elementHandle(),
+  );
+  await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 10; frame++) await new Promise(requestAnimationFrame);
+  });
+  await expect(page.getByRole('button', { name: 'Intro' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});

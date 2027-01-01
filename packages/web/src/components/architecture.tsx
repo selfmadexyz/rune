@@ -1,21 +1,32 @@
+import { Button } from '@frontend/components/ui/button';
+import { Moon02Icon, Sun01Icon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Link } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import type { mountTrace } from './trace/controller';
+
+const repo = 'https://github.com/selfmadexyz/rune';
 const layers = [
   {
     name: 'Web',
-    title: 'Send a typed request.',
+    title: 'Send a title and body.',
+    highlight: 'post(request)',
     file: 'web/src/hooks/posts.ts',
     code: `mutationFn: (request: CreatePostRequest) =>
   unwrap(getClient().api.posts.post(request)),`,
   },
   {
     name: 'Contracts',
-    title: 'Share one schema.',
+    title: 'One schema checks both fields.',
+    highlight: 'createPostSchema',
     file: 'contracts/src/posts.ts',
     code: `export type CreatePostRequest =
   z.infer<typeof createPostSchema>;`,
   },
   {
     name: 'API',
-    title: 'Use the signed-in author.',
+    title: 'Attach the signed-in author.',
+    highlight: 'user.id',
     file: 'backend/src/modules/posts/index.ts',
     code: `async ({ body, user }) => {
   return await postsService.create(user.id, body);
@@ -23,7 +34,8 @@ const layers = [
   },
   {
     name: 'Database',
-    title: 'Store the private post.',
+    title: 'Save the post as one row.',
+    highlight: 'authorId',
     file: 'backend/src/modules/posts/service.ts',
     code: `const [post] = await db
   .insert(table.postsTable)
@@ -32,85 +44,196 @@ const layers = [
   },
 ] as const;
 
-function surface(u: number, v: number) {
-  const x = 300 + 277 * (u - v);
-  const y = 16 + 71 * (u + v) - 48 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * Math.cos(5 * (u + v - 1.19));
-  return `${x.toFixed(1)} ${y.toFixed(1)}`;
-}
+const steps = ['Intro', ...layers.map((layer) => layer.name)];
+const technologies = ['', 'React', 'Zod', 'Elysia', 'PostgreSQL'];
+const tags = ['', 'title + body', 'schema ✓', '+ authorId', 'row saved'];
 
-const mesh = Array.from(
-  { length: 57 },
-  (_, row) => `M${Array.from({ length: 25 }, (_, col) => surface(row / 56, col / 24)).join('L')}`,
-).join('');
-
-export function StackArt({ active }: { active: number }) {
+function Snippet({ layer }: { layer: (typeof layers)[number] }) {
+  const [before, after] = layer.code.split(layer.highlight);
   return (
-    <svg viewBox="0 0 600 432" aria-hidden="true" className="rune-stack">
-      <defs>
-        <path id="rune-wave" d={mesh} fill="none" stroke="currentColor" />
-        <g id="rune-plane">
-          <path d="M23 87 300 16 577 87 300 158Z" fill="var(--paper)" stroke="currentColor" strokeWidth=".8" />
-          <use href="#rune-wave" strokeWidth=".55" opacity=".54" />
-          <use href="#rune-wave" transform="translate(600 0) scale(-1 1)" strokeWidth=".45" opacity=".5" />
-        </g>
-      </defs>
-      <path d="M23 87v255 M577 87v255 M300 16v255" stroke="currentColor" opacity=".48" />
-      {layers.toReversed().map(({ name }, index) => {
-        const i = layers.length - 1 - index;
-        return (
-          <g key={name} transform={`translate(0 ${i * 85})`} className={i === active ? 'is-active' : undefined}>
-            <use href="#rune-plane" />
-            <use
-              href="#rune-wave"
-              strokeWidth="1.45"
-              strokeLinecap="round"
-              strokeDasharray=".1 3.3"
-              className="rune-particles"
-            />
-            <path d="M300 158v-66" stroke="currentColor" strokeDasharray="2 4" />
-            <rect x="295" y="153" width="10" height="10" fill="currentColor" />
-          </g>
-        );
-      })}
-    </svg>
+    <>
+      <pre>
+        <code>
+          {before}
+          <mark>{layer.highlight}</mark>
+          {after}
+        </code>
+      </pre>
+      <a id="source" href={`${repo}/blob/main/packages/${layer.file}`}>
+        {layer.file}
+      </a>
+    </>
   );
 }
 
-export function Explorer({ active, onSelect }: { active: number; onSelect: (index: number) => void }) {
-  const layer = layers[active] ?? layers[0];
+function Story({ step }: { step: number }) {
+  const layer = layers[step - 1] ?? layers[0];
   return (
-    <section aria-label="Creating a private post">
-      <div className="rune-rail">
-        {layers.map(({ name }, i) => (
-          <button type="button" key={name} aria-pressed={i === active} onClick={() => onSelect(i)}>
-            {name}
+    <>
+      <section id="hero" inert={step !== 0}>
+        <div className="mono">Full-stack TypeScript starter</div>
+        <h1>rune</h1>
+        <p>React and Elysia on Bun.</p>
+      </section>
+      <section id="story" className="enter" inert={step === 0} aria-live="polite">
+        <div key={layer.name}>
+          <div className="mono">Creating a post / 0{step || 1} of 04</div>
+          <h2>{layer.name}</h2>
+          <p>{layer.title}</p>
+          <Snippet layer={layer} />
+        </div>
+      </section>
+      <div id="fields" aria-hidden="true">
+        <span>title</span>
+        <span>body</span>
+      </div>
+      <div id="parcel" aria-hidden="true">
+        <em />
+        <span>{tags[step]}</span>
+      </div>
+      <div className="axis" aria-hidden="true">
+        <div className="bead" />
+      </div>
+      <div className="sight" aria-hidden="true" style={{ opacity: step ? 1 : 0 }}>
+        <i />
+        <i />
+        <i />
+        <i />
+        <span>
+          0{step} / {technologies[step]}
+        </span>
+      </div>
+    </>
+  );
+}
+
+function Resources({ paused, onPause }: { paused: boolean; onPause: () => void }) {
+  const [light, setLight] = useState(false);
+  return (
+    <div className="links">
+      <Button className="start" render={<Link to="/get-started" />} nativeButton={false}>
+        Get Started
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 14 14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <path d="M2 12 12 2M2 2H12V12" />
+        </svg>
+      </Button>
+      <button
+        type="button"
+        className="theme"
+        aria-label={light ? 'Dark mode' : 'Light mode'}
+        data-light={light}
+        onClick={() => setLight(!light)}
+      >
+        <HugeiconsIcon icon={light ? Moon02Icon : Sun01Icon} size={18} />
+      </button>
+      <button
+        type="button"
+        id="motion"
+        className={paused ? 'still' : ''}
+        aria-label={paused ? 'Play motion' : 'Pause motion'}
+        onClick={onPause}
+      >
+        <i />
+        <i />
+      </button>
+      <a href={repo}>GitHub</a>
+    </div>
+  );
+}
+
+export function TraceLanding() {
+  const [step, setStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const root = useRef<HTMLElement>(null);
+  const controller = useRef<ReturnType<typeof mountTrace> | null>(null);
+  useEffect(() => {
+    const main = root.current;
+    if (!main) return;
+    let disposed = false;
+    import('./trace/controller')
+      .then(({ mountTrace }) => {
+        if (disposed) return;
+        controller.current = mountTrace({ main, setStep, setPaused, setPlaying });
+      })
+      .catch(() => {
+        if (!disposed) main.dataset.static = 'true';
+      });
+    return () => {
+      disposed = true;
+      controller.current?.dispose();
+      controller.current = null;
+    };
+  }, []);
+  const cue = playing
+    ? 'Stop tour'
+    : step === 4
+      ? 'Back to top'
+      : step
+        ? 'Next layer'
+        : paused
+          ? 'First layer'
+          : 'Follow a post';
+  return (
+    <div className="rune-trace">
+      <main id="main-content" ref={root} className={paused ? 'stopped' : ''}>
+        <div className="surface" aria-hidden="true" />
+        <div className="grain" />
+        <header>
+          <Resources paused={paused} onPause={() => controller.current?.toggle()} />
+          <button type="button" className="brand" aria-label="Rune home" onClick={() => controller.current?.go(0)}>
+            <svg viewBox="-160 -153 320 306" fill="none" aria-hidden="true">
+              <g stroke="currentColor" strokeWidth="6.4">
+                <path d="M-134 -23 V-137 H50 A68.5 68.5 0 0 1 50 0 H-111" />
+                <path d="M-111 19 L32 137 H145 L-5 0" />
+              </g>
+              <rect x="-146" y="-12" width="24" height="24" fill="#CAB2FF" />
+            </svg>
+            <span className="mono">Rune</span>
           </button>
-        ))}
-      </div>
-      <div className="rune-example" aria-live="polite">
-        <div>
-          <p>Creating a post · 0{active + 1} / 04</p>
-          <h2>{layer.title}</h2>
-        </div>
-        <div>
-          <a href={`https://github.com/selfmadexyz/rune/blob/main/packages/${layer.file}`}>{layer.file} ↗</a>
-          <pre>
-            <code>
-              {layer.code
-                .split(/(\b(?:const|export|type|async|return|await|typeof)\b|\b[A-Z]\w+\b)/g)
-                .map((token, i) =>
-                  i % 2 === 0 ? (
-                    token
-                  ) : (
-                    <span key={token} className={/^[A-Z]/.test(token) ? 'rune-type' : undefined}>
-                      {token}
-                    </span>
-                  ),
-                )}
-            </code>
-          </pre>
-        </div>
-      </div>
-    </section>
+          <span id="meter" aria-live="off" hidden>
+            <b />
+            <small />
+          </span>
+        </header>
+        <Story step={step} />
+        <footer>
+          <button type="button" className="cue" onClick={() => controller.current?.advance()}>
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="20"
+              viewBox="0 0 14 20"
+              fill="none"
+              stroke="currentColor"
+              style={{ rotate: step === 4 ? '180deg' : '0deg' }}
+            >
+              <path d="M7 1V18M1 12 7 18 13 12" />
+            </svg>
+            <span>{cue}</span>
+          </button>
+          <nav aria-label="Inside Rune">
+            {steps.map((name, index) => (
+              <button
+                type="button"
+                key={name}
+                onClick={() => controller.current?.go(index)}
+                aria-pressed={index === step}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        </footer>
+      </main>
+    </div>
   );
 }
