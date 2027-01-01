@@ -1,0 +1,250 @@
+.rune {
+  --ink: #f6f7f6;
+  --paper: #09090a;
+  --violet: #cab2ff;
+  --muted-ink: #bab9c2;
+  --hairline: #56555e;
+  --type: #91d6f7;
+  color: var(--ink);
+  background: var(--paper);
+  min-height: 100svh;
+  font-family: ui-monospace, "Liberation Mono", monospace;
+  font-size: clamp(14px, 1.15vw, 18px);
+  padding: clamp(20px, 3vw, 54px) 5vw 6rem;
+}
+.rune[data-light="true"] {
+  --ink: #15131a;
+  --paper: #fffaf1;
+  --violet: #6732c7;
+  --hairline: #928c83;
+  --muted-ink: #525059;
+  --type: #125a83;
+}
+.rune-wrap {
+  max-width: 1440px;
+  margin: auto;
+}
+.rune header,
+.rune nav,
+.rune-brand,
+.rune-actions,
+.rune-rail {
+  display: flex;
+  align-items: center;
+}
+.rune header {
+  gap: 4%;
+}
+.rune header::before {
+  content: "";
+  height: 1px;
+  background: var(--hairline);
+  flex: 1;
+}
+.rune-brand,
+.rune h1,
+.rune h2 {
+  font-family: var(--font-sans);
+  font-weight: 730;
+  line-height: 1.04;
+  letter-spacing: -0.056em;
+}
+.rune-brand {
+  order: -1;
+  font-size: clamp(31px, 3.8vw, 60px);
+  font-weight: 800;
+}
+.rune-brand svg {
+  width: 0.9em;
+  margin-right: 0.19em;
+}
+.rune-brand span,
+.rune h1 span,
+.rune code span,
+.rune-stack .is-active {
+  color: var(--violet);
+}
+.rune nav {
+  gap: clamp(15px, 3vw, 44px);
+}
+.rune button {
+  cursor: pointer;
+  min-height: 44px;
+}
+.rune nav button {
+  width: 44px;
+  display: grid;
+  place-items: center;
+  margin-right: -11px;
+}
+.rune :focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 4px;
+}
+.rune-hero,
+.rune-example {
+  display: grid;
+  grid-template-columns: 48% 52%;
+  align-items: center;
+}
+.rune-hero {
+  margin: clamp(42px, 5vw, 86px) 0;
+}
+.rune h1 {
+  font-size: min(5.43vw, 87px);
+}
+.rune-hero p {
+  margin: 1.5em 0 2.2em;
+  font-size: min(1.58vw, 25px);
+  letter-spacing: -0.04em;
+}
+.rune-actions {
+  gap: clamp(22px, 3vw, 52px);
+}
+.rune .rune-start {
+  background: var(--violet);
+  color: var(--paper);
+  border-radius: 2px;
+  font: inherit;
+  font-weight: 700;
+  height: 3.3em;
+  padding: 0 1.65em;
+  transition: opacity 0.15s;
+}
+.rune .rune-start:hover {
+  opacity: 0.86;
+}
+.rune-stack {
+  width: 100%;
+  color: var(--muted-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-active .rune-particles {
+    animation: rune-flow 4s ease-in-out;
+  }
+  @keyframes rune-flow {
+    from {
+      stroke-dashoffset: 20.4;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+.rune-rail {
+  justify-content: space-between;
+  position: relative;
+}
+.rune-rail::before {
+  content: "";
+  position: absolute;
+  inset: 10px 0 auto;
+  background: var(--hairline);
+  height: 1px;
+}
+.rune .rune-rail button {
+  position: relative;
+  padding: 28px 0 10px;
+  min-width: 44px;
+}
+.rune .rune-rail button::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--ink);
+  width: 7px;
+  height: 7px;
+}
+.rune .rune-rail button[aria-pressed="true"] {
+  color: var(--violet);
+  font-weight: 700;
+}
+.rune .rune-rail button[aria-pressed="true"]::before {
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+}
+.rune-example {
+  margin-top: clamp(36px, 5vw, 78px);
+  align-items: start;
+}
+.rune-example > div {
+  min-width: 0;
+}
+.rune-example p,
+.rune-example a {
+  color: var(--muted-ink);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+.rune h2 {
+  font-size: min(3.6vw, 58px);
+  max-width: 15ch;
+  margin-top: 0.36em;
+}
+.rune pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  margin-top: 1em;
+  letter-spacing: -0.025em;
+}
+.rune code .rune-type {
+  color: var(--type);
+}
+@media (max-width: 760px) {
+  .rune {
+    padding-inline: 6vw;
+  }
+  .rune header {
+    gap: 2vw;
+  }
+  .rune header::before {
+    background: none;
+  }
+  .rune-hero,
+  .rune-example {
+    display: block;
+  }
+  .rune-hero {
+    margin: 52px auto 28px;
+  }
+  .rune h1 {
+    font-size: clamp(33px, 10.7vw, 72px);
+  }
+  .rune-hero p {
+    font-size: clamp(13px, 4vw, 20px);
+    margin: 1.2em 0 1.6em;
+  }
+  .rune-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px 6vw;
+  }
+  .rune .rune-start {
+    width: 100%;
+    padding: 0 1.1em;
+  }
+  .rune-stack {
+    margin: 32px auto 0;
+    max-width: 460px;
+  }
+  .rune-rail button {
+    font-size: clamp(12px, 3.45vw, 16px);
+  }
+  .rune h2 {
+    font-size: clamp(28px, 7vw, 44px);
+    max-width: none;
+    margin-bottom: 0.8em;
+  }
+  .rune pre {
+    font-size: clamp(11px, 3.15vw, 14px);
+  }
+}
+
+.rune a:not(.rune-start):hover,
+.rune button:hover {
+  color: var(--violet);
+}

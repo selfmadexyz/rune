@@ -109,3 +109,28 @@ test('API preflight and callback reach Elysia, so browser auth keeps the public 
   expect(callback.status()).toBe(302);
   expect(callback.headers().location).toBe(`${baseURL}/api/auth/error?error=state_not_found`);
 });
+
+test('the landing follows a private post across layers and themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByText('Skip to content').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Get Started' })).toBeFocused();
+  for (const [layer, snippet] of [
+    ['Web', 'api.posts.post'],
+    ['Contracts', 'z.infer'],
+    ['API', 'postsService.create'],
+    ['Database', 'authorId'],
+  ] as const) {
+    const button = page.getByRole('button', { name: layer, exact: true });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('main code')).toContainText(snippet);
+  }
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
